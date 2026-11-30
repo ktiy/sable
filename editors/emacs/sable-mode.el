@@ -12,7 +12,6 @@
   :type 'integer
   :safe #'integerp)
 
-
 (defcustom sable-keymap
   (cl-mapcar #'cons
              "ncoO+-mM=><pdtSejislrR1234 ;[@"
@@ -67,10 +66,10 @@
   (list ?ι ?ρ ?⧻ ?△ ?▽ ?↧ ?↥))
 
 (defconst sable--dyadic-prims
-  (list ?□ ?Ρ ?↓ ?↑ ?⊂ ?⨝ ?+ ?- ?× ?÷ ?* ?| ?≠ ?≤ ?≥))
+  (list ?□ ?Ρ ?↓ ?↑ ?⊂ ?⨝ ?⌢ ?+ ?- ?× ?÷ ?* ?| ?≠ ?≤ ?≥))
 
 (defconst sable--modifier-prims
-  (list ?ˊ ?¨ ?: ?ˋ))
+  (list ?ˊ ?¨ ?⍤ ?ˋ))
 
 (defconst sable--punctuation
   (list ?\; ?⋄ ?‿ ?← ?λ ?#))
@@ -95,8 +94,20 @@
       (modify-syntax-entry c "." st))
     st))
 
+(defun sable--match-multiline-string (limit)
+  (catch 'found
+    (while (search-forward "$" limit t)
+      (let* ((i (1- (point)))
+             (j (min (line-end-position) limit))
+             (ctx (syntax-ppss-context (syntax-ppss start))))
+        (unless ctx
+          (set-match-data (list i j))
+          (goto-char j)
+          (throw 'found t))))
+    nil))
+
 (defconst sable--font-lock-keywords
-  `((,(rx "'" nonl) . 'font-lock-string-face)
+  `((,(rx "'" (opt "\\") nonl) . 'font-lock-string-face)
     (,(rx "#" (* (any "0-9a-fA-F"))) . 'sable-number-face)
     (,(rx "@" (* (any "0-9a-zA-Z_"))) . 'sable-builtin-face)
     (,(rx "⎕" (* (any "0-9a-zA-Z_"))) . 'sable-builtin-face)
@@ -113,10 +124,12 @@
     ("λ" . 'sable-lambda-face)
     (,(rx (any "←‿;⋄")) . 'sable-punctuation-face)
 
-    (,(regexp-opt-charset sable--stack-prims)   . 'sable-stack-prim-face)
+    (,(regexp-opt-charset sable--stack-prims) . 'sable-stack-prim-face)
     (,(regexp-opt-charset sable--monadic-prims) . 'sable-monad-face)
-    (,(regexp-opt-charset sable--dyadic-prims)  . 'sable-dyad-face)
-    (,(regexp-opt-charset sable--modifier-prims) . 'sable-modifier-face)))
+    (,(regexp-opt-charset sable--dyadic-prims) . 'sable-dyad-face)
+    (,(regexp-opt-charset sable--modifier-prims) . 'sable-modifier-face)
+
+    (sable--match-multiline-string 0 font-lock-string-face t)))
 
 (defun sable--indent-line ()
   "indent the current line"
