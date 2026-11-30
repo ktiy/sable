@@ -1,6 +1,4 @@
 str ← ⎕av{⧻1≠?"Usage: sbl2html [file.sbl]"⎕w⎕q⋄∘}0□ ⎕frc
-s ← "code"‿"string"‿"comment"‿"char"‿"num"‿"builtin"
-
 lex ← ("\"%'\n\\$".⊪=~⧻ι1+ ×+ˊ)¨ 0~⌢ (~[
   0‿1‿2‿3‿4‿0‿6 % 0: start
   1‿0‿1‿1‿4‿7‿1 % 1: string
@@ -11,18 +9,17 @@ lex ← ("\"%'\n\\$".⊪=~⧻ι1+ ×+ˊ)¨ 0~⌢ (~[
   6‿6‿6‿6‿4‿6‿6 % 6: multiline string
   1‿1‿1‿1‿4‿1‿1 % 7: string backslash
 ]~□~□)ˋ (0‿1‿2‿3‿0‿3‿1‿1~□)¨. 0 1-↓~1↓↥
-num ← str{."0123456789"∊4×~"@⎕"∊5×+}¨
-alf ← str.'a≥⫦'z≤∧⫦.'A≥~'Z≤∧∨~'_=∨ num 0≠∨
-bnd ← alf 0~⌢0 1-↓0=num 5=∨ alf×
-hls ← bnd+ˋ10×.num bnd×+↥ˋ~- alf×
-mask ← str lex.0= hls×+
 
-esc ← .'<= ⫦'>=2×+ ⫦'&=3×+ .0=⊪∅⌢~/~""‿"&lt;"‿"&gt;"‿"&amp;"~□⌢
-tag ← mask~□ s~□ "</span><span class=\"sbl_"~⌢"\">"⌢
-emit ← ..tag~mask.0~⌢0 1-↓≠~□/""⌢ ⎕w str~□ esc ⎕w
+s ← "code"‿"string"‿"comment"‿"char"‿"num"‿"builtin"‿"syntax"‿"stack"‿"mod"‿"monad"‿"dyad"
+g ← str{."←{}[]()‿;⋄"∊6× ⫦"∘.,~⫦⊪"∊7×+ ⫦"ˊ¨⍤ˋ"∊8×+ ⫦"ιρ⧻△▽¬"∊9×+ ~"□↑↓Ρ/⌢∊+-×÷*|=≠<≤>≥∧∨↧↥"∊10×+}¨
+n ← str{."0123456789"∊4×~"@⎕"∊5×+}¨
+a ← str.'a≥⫦'z≤∧⫦.'A≥~'Z≤∧∨~'_=∨ n 0≠∨
+b ← a 0~⌢0 1-↓0=n 5=∨ a×
+m ← str lex.0= b+ˋ10×.n b×+↥ˋ~- a× g+ ×+
+e ← .'<= ⫦'>=2×+ ⫦'&=3×+ .0=⊪∅⌢~/~""‿"&lt;"‿"&gt;"‿"&amp;"~□⌢
+emit ← ..m~□ s~□ "</span><span class=\"sbl_"~⌢"\">"⌢ ~m.0~⌢0 1-↓≠~□/""⌢ ⎕w str~□ e ⎕w
 
-$<style>
-$.sbl_string,.sbl_char{color:#371}.sbl_comment{color:#aaa}
-$.sbl_num{color:#078}.sbl_builtin{color:#c00}
-$</style><pre><span class="sbl_code">
+$<style>.sbl_string,.sbl_char{color:#262}.sbl_comment{color:#aaa}.sbl_num{color:#09a}
+$.sbl_builtin{color:#c72;font-weight:bold;}.sbl_syntax{color:#666}.sbl_stack{color:#dcf}
+$.sbl_mod{color:#aa0}.sbl_monad{color:#22c}.sbl_dyad{color:#c22}</style><pre><span class="sbl_code">
 ⎕w str⧻ιemit¨ "</span></pre>" ⎕w
