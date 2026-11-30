@@ -29,6 +29,7 @@ pub fn run(t: Token.Kind) *const Prim {
         .replicate => @import("prim/replicate.zig").run,
         .partition => @import("prim/partition.zig").run,
         .join => @import("prim/join.zig").run,
+        .member => @import("prim/member.zig").run,
         .order_up => sort.up,
         .order_down => sort.down,
         .not => boolean.not,

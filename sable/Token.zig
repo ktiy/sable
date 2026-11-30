@@ -50,6 +50,7 @@ pub const Kind = enum(u8) {
     replicate,
     partition,
     join,
+    member,
 
     eq,
     neq,
@@ -223,6 +224,7 @@ pub const Lexer = struct {
                 '/' => t.kind = lex.atom(.replicate),
                 '⊂' => t.kind = lex.atom(.partition),
                 '⌢' => t.kind = lex.atom(.join),
+                '∊' => t.kind = lex.atom(.member),
                 '+' => t.kind = lex.atom(.add),
                 '-' => t.kind = lex.atom(.sub),
                 '×' => t.kind = lex.atom(.mul),

@@ -306,6 +306,7 @@ fn primitive_effect(kind: Token.Kind) ?StackEffect {
         .replicate,
         .partition,
         .join,
+        .member,
         .add,
         .sub,
         .mul,
