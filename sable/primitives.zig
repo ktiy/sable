@@ -46,6 +46,8 @@ pub fn run(t: Token.Kind) *const Prim {
         .gt_eq => boolean.gt_eq,
         .lt => boolean.lt,
         .lt_eq => boolean.lt_eq,
+        .b_and => boolean.b_and,
+        .b_or => boolean.b_or,
         else => nyi.run,
     };
 }

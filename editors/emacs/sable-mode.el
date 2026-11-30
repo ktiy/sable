@@ -15,8 +15,8 @@
 
 (defcustom sable-keymap
   (cl-mapcar #'cons
-             "ncoO+-mM=><pdtSejislrR1234 ;[@"
-             "∅∘⫦⊪×÷↧↥≠≥≤□↓↑Ρ⊂⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←⎕")
+             "ncoO+-mM=><&|pdtSejislrR1234 ;[@"
+             "∅∘⫦⊪×÷↧↥≠≥≤∧∨□↓↑Ρ⊂⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←⎕")
   "Sable keymap"
   :type '(alist :key-type character :value-type character))
 
@@ -67,10 +67,10 @@
   (list ?ι ?ρ ?⧻ ?△ ?▽ ?↧ ?↥))
 
 (defconst sable--dyadic-prims
-  (list ?□ ?Ρ ?↓ ?↑ ?⊂ ?⨝ ?+ ?- ?× ?÷ ?* ?| ?≠ ?≤ ?≥))
+  (list ?□ ?Ρ ?↓ ?↑ ?⊂ ?∧ ?∨ ?⌢ ?+ ?- ?× ?÷ ?* ?| ?≠ ?≤ ?≥))
 
 (defconst sable--modifier-prims
-  (list ?ˊ ?¨ ?: ?ˋ))
+  (list ?ˊ ?¨ ?⍤ ?ˋ))
 
 (defconst sable--punctuation
   (list ?\; ?⋄ ?‿ ?← ?λ ?#))

@@ -318,6 +318,8 @@ fn primitive_effect(kind: Token.Kind) ?StackEffect {
         .lt_eq,
         .gt,
         .gt_eq,
+        .b_and,
+        .b_or,
         .min,
         .max,
         => StackEffect.dyad,

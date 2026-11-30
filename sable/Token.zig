@@ -57,6 +57,8 @@ pub const Kind = enum(u8) {
     lt_eq,
     gt,
     gt_eq,
+    b_and,
+    b_or,
 
     add,
     sub,
@@ -242,6 +244,8 @@ pub const Lexer = struct {
                 '≥' => t.kind = lex.atom(.gt_eq),
                 '<' => t.kind = lex.atom(.lt),
                 '≤' => t.kind = lex.atom(.lt_eq),
+                '∧' => t.kind = lex.atom(.b_and),
+                '∨' => t.kind = lex.atom(.b_or),
                 '↧' => t.kind = lex.atom(.min),
                 '↥' => t.kind = lex.atom(.max),
                 'ˊ' => t.kind = lex.atom(.fold),
