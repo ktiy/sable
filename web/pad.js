@@ -4,6 +4,7 @@ const MAX_INTERPRETER_STEPS = 4294967295;
 const MAX_TIME_MS = 10000;
 
 const source = $("src");
+const hl = $("hl");
 const result = $("result");
 const run_button = $("run");
 const status = $("status");
@@ -84,6 +85,48 @@ glyphs.forEach((g, i) => {
 
   container.append(a);
 });
+
+let hl_wasm = null;
+
+fetch("sbl.wasm")
+    .then(r => r.arrayBuffer())
+    .then(b => WebAssembly.instantiate(b, {}))
+    .then(({ instance }) => { hl_wasm = instance.exports; refresh(); })
+    .catch(() => {});
+
+function highlight(text) {
+  const bytes = new TextEncoder().encode(text);
+  const ptr = hl_wasm.alloc(bytes.length);
+  new Uint8Array(hl_wasm.memory.buffer, ptr, bytes.length).set(bytes);
+  const ok = hl_wasm.sbl_highlight(ptr, bytes.length);
+  hl_wasm.free(ptr, bytes.length);
+  if (!ok) return null;
+
+  const res = new Uint8Array(
+    hl_wasm.memory.buffer,
+    hl_wasm.sbl_result_ptr(),
+    hl_wasm.sbl_result_len(),
+  );
+  return new TextDecoder().decode(res);
+}
+
+function refresh() {
+  const text = source.value + "\n";
+  const html = hl_wasm ? highlight(text) : null;
+  if (html === null) { hl.textContent = text; }
+  else { hl.innerHTML = html; }
+  sync();
+}
+
+function sync() {
+  hl.scrollTop = source.scrollTop;
+  hl.scrollLeft = source.scrollLeft;
+}
+
+source.addEventListener("input", refresh);
+source.addEventListener("scroll", sync);
+new ResizeObserver(sync).observe(source);
+refresh();
 
 let worker = new Worker("worker.js");
 

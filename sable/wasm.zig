@@ -15,6 +15,21 @@ export fn sbl_result_len() usize {
     return result.len;
 }
 
+export fn sbl_highlight(ptr: [*]const u8, len: usize) bool {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+
+    var aw: std.Io.Writer.Allocating = .init(gpa);
+    defer aw.deinit();
+
+    if (result.len > 0) gpa.free(result);
+    result = &.{};
+
+    highlight(arena.allocator(), ptr[0..len], &aw.writer) catch return false;
+    result = gpa.dupe(u8, aw.written()) catch return false;
+    return true;
+}
+
 export fn sbl_eval(ptr: [*]const u8, len: usize, max_steps: u32) bool {
     var arena = std.heap.ArenaAllocator.init(gpa);
     defer arena.deinit();
@@ -91,6 +106,138 @@ fn run(ally: std.mem.Allocator, text: []const u8, max_steps: u32, w: *std.Io.Wri
 fn report(w: *std.Io.Writer, src: sbl.SourceFile, es: []const sbl.CompileError) !bool {
     for (es) |e| try e.report(w, src);
     return es.len > 0;
+}
+
+fn highlight(ally: std.mem.Allocator, text: []const u8, w: *std.Io.Writer) !void {
+    const buf = try ally.dupeSentinel(u8, text, 0);
+
+    var lex: sbl.Token.Lexer = .{ .buf = buf, .pos = 0 };
+    var done: usize = 0;
+
+    while (true) {
+        const t = lex.next() catch {
+            const at: usize = lex.pos;
+            var end = at;
+            if (end < buf.len)
+                end += std.unicode.utf8ByteSequenceLength(buf[end]) catch 1;
+            end = @min(end, buf.len);
+
+            try emit(w, "err", buf[done..end]);
+            done = end;
+            lex.buf = buf;
+            lex.pos = @intCast(end);
+            continue;
+        };
+        if (t.kind == .eof) break;
+
+        var i: usize = t.pos.start;
+        const j: usize = t.pos.end;
+
+        if (t.kind == .builtin) {
+            if (i >= 1 and buf[i - 1] == '@') i -= 1;
+            if (i >= 3 and std.mem.eql(u8, buf[i - 3 .. i], "⎕")) i -= 3;
+        }
+
+        try emit(w, null, buf[done..i]);
+        try emit(w, class(t.kind), buf[i..j]);
+        done = j;
+    }
+
+    const rest = buf[done..];
+    var i: usize = 0;
+    while (i < rest.len and std.mem.findScalar(u8, " \t\r\n", rest[i]) != null) {
+        i += 1;
+    }
+    try emit(w, null, rest[0..i]);
+    try emit(w, if (i < rest.len and rest[i] == '%') "comment" else null, rest[i..]);
+}
+
+fn class(k: sbl.Token.Kind) ?[]const u8 {
+    return switch (k) {
+        .comment_line => "comment",
+        .string, .string_line => "string",
+        .builtin => "builtin",
+        .char => "char",
+        .real,
+        .byte,
+        .none,
+        => "num",
+
+        .lambda,
+        .array_open,
+        .array_close,
+        .brace_open,
+        .brace_close,
+        .paren_open,
+        .paren_close,
+        .left_arrow,
+        .guard,
+        .semicolon,
+        .strand,
+        => "syntax",
+
+        .id,
+        .dup,
+        .pop,
+        .swap,
+        .over,
+        .rot,
+        => "stack",
+
+        .iota,
+        .shape,
+        .length,
+        .order_up,
+        .order_down,
+        .not,
+        => "monad",
+
+        .peek,
+        .take,
+        .drop,
+        .reshape,
+        .replicate,
+        .partition,
+        .join,
+        .member,
+        .eq,
+        .neq,
+        .lt,
+        .lt_eq,
+        .gt,
+        .gt_eq,
+        .b_and,
+        .b_or,
+        .add,
+        .sub,
+        .mul,
+        .div,
+        .pow,
+        .mod,
+        .min,
+        .max,
+        => "dyad",
+
+        .fold,
+        .each,
+        .cells,
+        .scan,
+        => "mod",
+
+        .symbol, .newline, .eof, .unknown => null,
+    };
+}
+
+fn emit(w: *std.Io.Writer, ty: ?[]const u8, str: []const u8) !void {
+    if (str.len == 0) return;
+    if (ty) |c| try w.print("<span class=\"sbl_{s}\">", .{c});
+    for (str) |b| switch (b) {
+        '&' => try w.writeAll("&amp;"),
+        '<' => try w.writeAll("&lt;"),
+        '>' => try w.writeAll("&gt;"),
+        else => try w.writeByte(b),
+    };
+    if (ty != null) try w.writeAll("</span>");
 }
 
 pub const std_options: std.Options = .{ .logFn = no_log };

@@ -12,6 +12,15 @@
     --accent: #2222ff;
     --accent-bright: #000088;
     --err: #ff2222;
+    --sbl-string: #262;
+    --sbl-comment: #aaa;
+    --sbl-num: #09a;
+    --sbl-builtin: #c72;
+    --sbl-syntax: #666;
+    --sbl-stack: #dcf;
+    --sbl-mod: #aa0;
+    --sbl-monad: #22c;
+    --sbl-dyad: #c22;
 }
 * { box-sizing: border-box; }
 body {
@@ -28,7 +37,7 @@ main {
 h1 {
     margin: 0 0 .25rem;
 }
-textarea, pre, .glyphs {
+pre, .glyphs {
     width: 100%;
     margin: 0;
     padding: 0.5rem;
@@ -37,9 +46,6 @@ textarea, pre, .glyphs {
     color: var(--fg);
     font-family: "FairfaxHD", monospace;
     font-size: 18px;
-}
-.pending, .pending:focus {
-    border: 1px solid var(--accent-bright);
 }
 .glyphs a {
     text-decoration: none;
@@ -51,13 +57,49 @@ textarea, pre, .glyphs {
     color: var(--pad);
     background: var(--accent);
 }
-textarea {
+.editor {
+    position: relative;
+}
+#hl, textarea#src {
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    font-family: "FairfaxHD", monospace;
+    font-size: 18px;
+    line-height: 1.4;
+    white-space: pre;
+    tab-size: 4;
+}
+#hl {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--pad);
+    color: var(--fg);
+    border-color: transparent;
+    pointer-events: none;
+}
+textarea#src {
+    position: relative;
+    display: block;
     min-height: 10rem;
     resize: vertical;
+    overflow: auto;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--fg);
 }
-textarea:focus {
+textarea#src::selection {
+    background-color: rgba(20, 20, 255, .25);
+}
+textarea#src:focus {
     outline: none;
     border: 1px solid var(--accent);
+}
+textarea#src.pending,
+textarea#src.pending:focus {
+    border: 1px solid var(--accent-bright);
 }
 pre {
     min-height: 5rem;
@@ -84,3 +126,13 @@ button:hover {
     margin: .75rem 0;
     flex-wrap: wrap;
 }
+.sbl_string, .sbl_char { color: var(--sbl-string); }
+.sbl_comment { color: var(--sbl-comment); }
+.sbl_num { color: var(--sbl-num); }
+.sbl_builtin { color: var(--sbl-builtin); font-weight: bold; }
+.sbl_syntax { color: var(--sbl-syntax); }
+.sbl_stack { color: var(--sbl-stack); }
+.sbl_mod { color: var(--sbl-mod); }
+.sbl_monad { color: var(--sbl-monad); }
+.sbl_dyad { color: var(--sbl-dyad); }
+.sbl_err { color: var(--err); }
