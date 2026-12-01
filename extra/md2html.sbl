@@ -1,13 +1,35 @@
 md ← ⎕av{⧻1≠?"Usage: md2html [file.md]\n"⎕w⎕q⋄∘}0□ ⎕frc "\n\n"⌢
 
 starts ← .⧻⊪~↑~=∧ˊ
-split ← .'\n=.+ˋ~-1+⊂
-lns ← md split
+shr ← 0~⌢0 1-↓
+shl ← 1↓0⌢
+esc ← {'<=?,"&lt;"; '>=?,"&gt;"; '&=?,"&amp;"; ""⌢}¨⌢ˊ""⌢
+
+% 0 lit ⋄ 1/2 code ⋄ 3/4 strong ⋄ 5 skip ⋄ 6/7 em
+bt ← '`=+ˋ2|
+sm ← .'*=~bt 0=∧
+ty_bt ← .'`=~bt 2~-×
+ty_s1 ← sm..shl~shr 1~-×× .+ˋ2| 4~-×
+ty_s2 ← sm.shr× 5×
+ty_s0 ← sm..shl 1~-~shr 1~-×× .+ˋ2| 7~-×
+ty ← .ty_bt⫦ty_s1+⫦ty_s2+~ty_s0+
+comb ← .ty~8×+ % ch*8 + ty
+emit ← {
+  8|0=? 8÷ esc ⎕w 0;
+  8|1=? ,"<code>"⎕w 0;
+  8|2=? ,"</code>"⎕w 0;
+  8|3=? ,"<strong>"⎕w 0;
+  8|4=? ,"</strong>"⎕w 0;
+  8|6=? ,"<em>"⎕w 0;
+  8|7=? ,"</em>"⎕w 0;
+,0}
+inline ← comb emit¨,
+
+% 0 blank ⋄ 1 heading ⋄ 2 text ⋄ 3 open code ⋄ 4 close code ⋄ 5 code
+lns ← md .'\n=.+ˋ~-1+⊂
 h ← lns{'#=×ˋ+ˊ}¨
 cf ← lns{"```"starts}¨
 cfp ← cf+ˋ2|
-
-% 0 blank ⋄ 1 heading ⋄ 2 text ⋄ 3 open code ⋄ 4 close code ⋄ 5 code
 lk ← lns⧻ι{
   cf~□? {cfp~□?,3⋄,4};
   cfp~□? ,5;
@@ -16,12 +38,11 @@ lk ← lns⧻ι{
   ,2
 }¨
 
-lns⧻ι {
+lns⧻ι{
   lk~□ 0=? ,;
-  lk~□ 1=? .lns~□ ~h~□.'0+ "<h"⎕w .⎕putc">"⎕w ~⊪~1+↓⎕w "</h"⎕w⎕putc">"⎕w;
-  lk~□ 2=? "<p>"⎕w lns~□ ⎕w "</p>"⎕w;
+  lk~□ 1=? .lns~□ ~h~□.'0+ "<h"⎕w .⎕putc">"⎕w ~⊪~1+↓inline "</h"⎕w⎕putc">"⎕w;
+  lk~□ 2=? "<p>"⎕w lns~□ inline "</p>"⎕w;
   lk~□ 3=? ,"<pre><code>"⎕w;
   lk~□ 4=? ,"</code></pre>"⎕w;
-  lk~□ 5=? lns~□ ⎕w;
-  ,
-}¨
+  lk~□ 5=? lns~□ inline;
+,}¨
