@@ -1,0 +1,27 @@
+md ← ⎕av{⧻1≠?"Usage: md2html [file.md]\n"⎕w⎕q⋄∘}0□ ⎕frc "\n\n"⌢
+
+starts ← .⧻⊪~↑~=∧ˊ
+split ← .'\n=.+ˋ~-1+⊂
+lns ← md split
+h ← lns{'#=×ˋ+ˊ}¨
+cf ← lns{"```"starts}¨
+cfp ← cf+ˋ2|
+
+% 0 blank ⋄ 1 heading ⋄ 2 text ⋄ 3 open code ⋄ 4 close code ⋄ 5 code
+lk ← lns⧻ι{
+  cf~□? {cfp~□?,3⋄,4};
+  cfp~□? ,5;
+  lns~□ ⧻1=? ,0;
+  h~□ 0>? ,1;
+  ,2
+}¨
+
+lns⧻ι {
+  lk~□ 0=? ,;
+  lk~□ 1=? .lns~□ ~h~□.'0+ "<h"⎕w .⎕putc">"⎕w ~⊪~1+↓⎕w "</h"⎕w⎕putc">"⎕w;
+  lk~□ 2=? "<p>"⎕w lns~□ ⎕w "</p>"⎕w;
+  lk~□ 3=? ,"<pre><code>"⎕w;
+  lk~□ 4=? ,"</code></pre>"⎕w;
+  lk~□ 5=? lns~□ ⎕w;
+  ,
+}¨
