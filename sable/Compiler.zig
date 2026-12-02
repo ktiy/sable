@@ -266,8 +266,7 @@ fn node_to_cell(w: *Compiler, comptime k: Node.Kind, n: Node.Index) E!?Cell {
     switch (k) {
         //TODO: more detailed error reporting
         .real => {
-            const s = strip_num(&o, u) orelse return w.invalid(t);
-            const x = std.fmt.parseFloat(f64, s) catch return w.invalid(t);
+            const x = parse_num(u) orelse return w.invalid(t);
             return Cell.num(x);
         },
         .byte => {
@@ -372,6 +371,19 @@ fn strip_num(buf: []u8, text: []const u8) ?[]const u8 {
         n += 1;
     }
     return buf[0..n];
+}
+
+pub fn parse_num(text: []const u8) ?f64 {
+    var buf: [256]u8 = undefined;
+    const s = strip_num(&buf, text) orelse return null;
+
+    var it: std.unicode.Utf8Iterator = .{ .bytes = s, .i = 0 };
+    const u = it.nextCodepoint() orelse return 0;
+    const i = if (u == '¯') it.i else 0;
+
+    var n = std.fmt.parseFloat(f64, s[i..]) catch return null;
+    if (u == '¯') n *= -1;
+    return n;
 }
 
 fn decode_str_char(s: []const u8, i: usize) ?struct { u32, usize } {

@@ -15,8 +15,8 @@
 
 (defcustom sable-keymap
   (cl-mapcar #'cons
-             "ncoO+-mM=><&|pdtSeEjislrR1234 ;[@"
-             "∅∘⫦⊪×÷↧↥≠≥≤∧∨□↓↑Ρ⊂∊⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←⎕")
+             "ncoO+-mM=><&|pdtSeEjislrR1234 ;[¯@"
+             "∅∘⫦⊪×÷↧↥≠≥≤∧∨□↓↑Ρ⊂∊⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←_⎕")
   "Sable keymap"
   :type '(alist :key-type character :value-type character))
 

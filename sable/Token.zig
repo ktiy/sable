@@ -176,7 +176,7 @@ pub const Lexer = struct {
                     t.kind = .builtin;
                     continue :state .symbol;
                 },
-                '0'...'9' => {
+                '¯', '0'...'9' => {
                     lex.incr();
                     t.kind = .real;
                     continue :state .number_dec;

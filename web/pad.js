@@ -14,8 +14,8 @@ function insert(g) {
   source.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-let glyphs = Array.from("∅∘.,~⫦⊪+-×÷*|↧↥¬=≠>≥<≤∧∨□↓↑Ρ/⊂∊⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←%⎕");
-let keys   = Array.from("nc   oO  +-  mM  = > <&|pdtS eEjislrR1234_;[ @")
+let glyphs = Array.from("∅∘.,~⫦⊪+-×÷*|↧↥¬=≠>≥<≤∧∨□↓↑Ρ/⊂∊⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←_%⎕");
+let keys   = Array.from("nc   oO  +-  mM  = > <&|pdtS eEjislrR1234_;[¯ @")
   .map((k,i) => k==' '?null:k=='_'?' ':k);
 
 const keymap = Object.fromEntries(
@@ -28,6 +28,9 @@ const prefix = '\\';
 let pending = false;
 source.addEventListener("keydown", ev => {
   if (pending) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+      return;
+    }
     pending = false;
     source.classList.remove("pending");
     if (ev.key === "Escape") {
