@@ -35,7 +35,7 @@ pub fn unwind(m: *Machine) void {
 pub fn get_slot(m: *Machine, i: u32) ?Cell {
     const maybe = if (i < m.mem.items.len) m.mem.items[i] else null;
     if (maybe) |x| {
-        x.retain();
+        x.dupe();
         m.push(x);
     }
     m.throw(.unbound);
@@ -66,7 +66,7 @@ pub fn set_args(m: *Machine, av: []const []const u8) !void {
     m.args.release(m.gpa);
 
     const args = try sbl.Array.init(m.gpa, &.{@intCast(av.len)}, .any);
-    for (args.any_slice(), av) |*res, arg| {
+    for (args.items(.any), av) |*res, arg| {
         const view = try std.unicode.Utf8View.init(arg);
         var iter = view.iterator();
 
@@ -79,12 +79,12 @@ pub fn set_args(m: *Machine, av: []const []const u8) !void {
 
         const len: i64 = @intCast(chars.items.len);
         const ret = try sbl.Array.init(m.gpa, &.{len}, .char);
-        @memcpy(ret.char_slice(), chars.items);
+        @memcpy(ret.items(.char), chars.items);
 
-        res.* = .array(ret);
+        res.* = .array(ret.freeze());
     }
 
-    m.args = .array(args);
+    m.args = .array(args.freeze());
 }
 
 pub fn throw(m: *Machine, e: sbl.RuntimeError.Kind) void {
@@ -105,15 +105,13 @@ pub fn step(m: *Machine) bool {
             m.push(cell);
         },
         .call_arr => |idx| {
-            const x = m.prog.arrays[idx];
-            x.retain();
-            m.push(.array(x));
+            const x = m.prog.arrays[idx].ref();
+            m.push(.array(x.ref()));
         },
         .call_sym => |i| {
             const maybe = if (i < m.mem.items.len) m.mem.items[i] else null;
             if (maybe) |x| {
-                x.retain();
-                m.push(x);
+                m.push(x.dupe());
                 return true;
             }
             m.throw(.unbound);
@@ -145,8 +143,7 @@ pub fn step(m: *Machine) bool {
             }
             for (0..n) |i| {
                 const c = m.dat[p - n + i];
-                c.retain();
-                m.push(c);
+                m.push(c.dupe());
             }
         },
         .jump => |off| m.ip += off,
@@ -178,13 +175,13 @@ pub fn step(m: *Machine) bool {
                 m.throw(.oom);
                 return false;
             };
-            const slice = arr.any_slice();
+            const slice = arr.items(.any);
             for (0..num) |j| {
                 const i = num - 1 - j;
                 slice[i] = m.pop();
             }
 
-            m.push(.array(arr));
+            m.push(.array(arr.freeze()));
         },
         .clear_syms => |c| {
             const i, const j = .{ c.i, c.j };

@@ -287,19 +287,20 @@ fn node_to_cell(w: *Compiler, comptime k: Node.Kind, n: Node.Index) E!?Cell {
             const ns = w.ast.extra[lhs..rhs];
             const sh = [_]sbl.Array.Dim{@intCast(ns.len)};
             const arr = try sbl.Array.init(w.gpa, &sh, .any);
-            errdefer arr.release(w.gpa);
+            errdefer arr.deinit(w.gpa);
 
-            for (ns, arr.any_slice()) |m, *v| {
+            for (ns, arr.items(.any)) |m, *v| {
                 const cell = switch (w.node(.kind, m)) {
                     inline else => |j| try w.node_to_cell(j, m),
                 };
                 v.* = cell orelse {
-                    arr.release(w.gpa);
+                    arr.deinit(w.gpa);
                     return null;
                 };
             }
 
-            return Cell.array(try arr.downcast(w.gpa));
+            const m = try arr.downcast(w.gpa);
+            return Cell.array(m.freeze());
         },
         .string => {
             const s = w.str(t);
@@ -307,22 +308,22 @@ fn node_to_cell(w: *Compiler, comptime k: Node.Kind, n: Node.Index) E!?Cell {
 
             const sh = [_]sbl.Array.Dim{@intCast(inner.len)};
             var arr = try sbl.Array.init(w.gpa, &sh, .char);
-            const cells = arr.char_slice();
+            const cells = arr.items(.char);
 
             var count = @as(usize, 0);
             var i = @as(usize, 0);
             while (i < inner.len) : (count += 1) {
                 const ch, const incr = decode_str_char(inner, i) orelse {
-                    arr.release(w.gpa);
+                    arr.deinit(w.gpa);
                     return w.invalid(t);
                 };
                 cells[count] = ch;
                 i += incr;
             }
 
-            errdefer arr.release(w.gpa);
+            errdefer arr.deinit(w.gpa);
             if (count < inner.len) arr = try arr.shrink(w.gpa, count);
-            return Cell.array(arr);
+            return Cell.array(arr.freeze());
         },
         .string_multiline => {
             var chars: std.ArrayList(u32) = .empty;
@@ -354,9 +355,9 @@ fn node_to_cell(w: *Compiler, comptime k: Node.Kind, n: Node.Index) E!?Cell {
             }
 
             const len: sbl.Array.Dim = @intCast(chars.items.len);
-            const arr: sbl.Array = try .init(w.gpa, &.{len}, .char);
-            @memcpy(arr.char_slice(), chars.items);
-            return .array(arr);
+            const arr = try sbl.Array.init(w.gpa, &.{len}, .char);
+            @memcpy(arr.items(.char), chars.items);
+            return .array(arr.freeze());
         },
         else => return null,
     }

@@ -44,6 +44,7 @@ pub const Kind = enum(u8) {
 
     // dyad
     peek,
+    index_of,
     take,
     drop,
     reshape,

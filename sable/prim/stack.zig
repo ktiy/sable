@@ -7,8 +7,7 @@ pub fn id(m: *sbl.Machine) void {
 
 pub fn dup(m: *sbl.Machine) void {
     const x = m.top().*;
-    x.retain();
-    m.push(x);
+    m.push(x.dupe());
 }
 
 pub fn drop(m: *sbl.Machine) void {
@@ -32,8 +31,7 @@ pub fn over(m: *sbl.Machine) void {
     const dat_p = @as(usize, @intCast(m.dat_p));
     const x = m.dat[dat_p - 2];
 
-    x.retain();
-    m.push(x);
+    m.push(x.dupe());
 }
 
 pub fn rot(m: *sbl.Machine) void {

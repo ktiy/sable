@@ -6,14 +6,13 @@ pub fn run(m: *sbl.Machine, f: usize) void {
     defer arr.release(m.gpa);
 
     // TODO: maybe runtime error instead lol
-    std.debug.assert(arr.length() >= 0);
+    std.debug.assert(arr.sz() >= 0);
 
     const zero = arr.get(0);
-    zero.retain();
-    m.push(zero);
-    for (1..arr.length()) |i| {
+    m.push(zero.dupe());
+    for (1..arr.sz()) |i| {
         const elem = arr.get(i);
-        m.push(elem);
+        m.push(elem.dupe());
         if (!m.call(f)) return;
     }
 }

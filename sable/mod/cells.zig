@@ -25,18 +25,17 @@ fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
     const n: usize = @intCast(sh[0]);
 
     if (n == 0) {
-        arr.retain();
-        return m.push(.array(arr));
+        return m.push(.array(arr.ref()));
     }
 
     const mc_sh = sh[1..];
     const mc_len = any.len / n;
 
-    var row: ?sbl.Array = null;
-    defer if (row) |r| r.release(gpa);
+    var row: ?sbl.Array.Mutable = null;
+    defer if (row) |r| r.deinit(gpa);
 
-    var out: ?sbl.Array = null;
-    errdefer if (out) |o| o.release(gpa);
+    var out: ?sbl.Array.Mutable = null;
+    errdefer if (out) |o| o.deinit(gpa);
 
     var sink = false;
 
@@ -49,14 +48,13 @@ fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
             cell = chunk[0];
         } else {
             const r = row orelse try sbl.Array.init(gpa, mc_sh, .any);
-            for (r.any_slice(), chunk) |*d, s| {
+            for (r.items(.any), chunk) |*d, s| {
                 release(m, d.*);
                 retain(s);
                 d.* = s;
             }
-            r.retain();
             row = r;
-            cell = .array(r);
+            cell = .array(r.freeze());
         }
 
         const p = m.dat_p;
@@ -64,8 +62,8 @@ fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
         if (!m.call(f)) return error.Throw;
 
         if (row) |r| {
-            if (r.refc() != 1) {
-                r.release(gpa);
+            if (r.arr.refc() != 1) {
+                r.arr.release(gpa);
                 row = null;
             }
         }
@@ -76,7 +74,7 @@ fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
         const y = m.pop();
         const ya: ?sbl.Array = if (y.atom()) null else y.into(.array);
         const ys: []const i64 = if (ya) |a| a.shape() else &.{};
-        const yl: usize = if (ya) |a| @intCast(a.length()) else 1;
+        const yl: usize = if (ya) |a| @intCast(a.sz()) else 1;
 
         if (i == 0) {
             var buf: [256]i64 = undefined;
@@ -91,23 +89,23 @@ fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
             return error.Shape;
         }
 
-        const dst = o.any_slice()[i * yl ..][0..yl];
+        const dst = o.items(.any)[i * yl ..][0..yl];
         if (ya) |a| {
-            @memcpy(dst, a.any_slice());
-            if (a.refc() == 1) {
-                a.deinit(gpa);
+            if (a.unique()) |u| {
+                @memcpy(dst, u.items(.any));
+                u.free_buf(gpa);
             } else {
-                for (dst) |c| retain(c);
+                sbl.Cell.copy_own(dst, a.items(.any));
                 a.release(gpa);
             }
         } else dst[0] = y;
     }
 
-    if (!sink) m.push(.array(out.?));
+    if (!sink) m.push(.array(out.?.freeze()));
 }
 
 fn retain(x: sbl.Cell) void {
-    if (!x.atom()) x.into(.array).retain();
+    if (!x.atom()) _ = x.into(.array).ref();
 }
 
 fn release(m: *sbl.Machine, x: sbl.Cell) void {

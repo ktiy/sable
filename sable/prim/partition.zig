@@ -37,8 +37,8 @@ fn run_e(m: *sbl.Machine) E!void {
         prev = n;
     }
 
-    var out: sbl.Array = try .init(m.gpa, &.{@intCast(cnt)}, .any);
-    const out_any = out.any_slice();
+    var out = try sbl.Array.init(m.gpa, &.{@intCast(cnt)}, .any);
+    const out_any = out.items(.any);
 
     prev = 0;
     var p: usize = 0;
@@ -64,19 +64,19 @@ fn run_e(m: *sbl.Machine) E!void {
         }
         const len = i - start;
 
-        var inner: sbl.Array = try .init(m.gpa, &.{@intCast(len)}, .any);
-        for (inner.any_slice(), 0..) |*elem, j| {
+        var inner = try sbl.Array.init(m.gpa, &.{@intCast(len)}, .any);
+        for (inner.items(.any), 0..) |*elem, j| {
             const w = arr.get(start + j);
-            w.retain();
-            elem.* = w;
+            elem.* = w.dupe();
         }
 
-        out_any[p] = .array(try inner.downcast(m.gpa));
+        const ret = try inner.downcast(m.gpa);
+        out_any[p] = .array(ret.freeze());
         p += 1;
         prev = cur;
     }
 
-    m.push(.array(out));
+    m.push(.array(out.freeze()));
 }
 
 const Dim = sbl.Array.Dim;

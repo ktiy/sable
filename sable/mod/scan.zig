@@ -6,27 +6,24 @@ pub fn run(m: *sbl.Machine, f: usize) void {
     defer arr.release(m.gpa);
 
     // TODO
-    std.debug.assert(arr.length() >= 0);
+    std.debug.assert(arr.sz() >= 0);
 
     const res = sbl.Array.init(m.gpa, arr.shape(), .any) catch return m.throw(.oom);
     var ok = false;
-    defer if (!ok) res.release(m.gpa);
+    defer if (!ok) res.deinit(m.gpa);
 
-    var xs = res.any_slice();
+    var xs = res.items(.any);
     const zero = arr.get(0);
-    zero.retain();
-    m.push(zero);
+    m.push(zero.dupe());
     xs[0] = zero;
 
     for (xs[1..], 1..) |*o, i| {
         const elem = arr.get(i);
-        elem.retain();
-        m.push(elem);
+        m.push(elem.dupe());
         if (!m.call(f)) return;
 
         const acc = m.top().*;
-        acc.retain();
-        o.* = acc;
+        o.* = acc.dupe();
     }
 
     m.pop().release(m.gpa);
@@ -34,7 +31,7 @@ pub fn run(m: *sbl.Machine, f: usize) void {
     const ret = res.downcast(m.gpa) catch return m.throw(.oom);
     ok = true;
 
-    m.push(.array(ret));
+    m.push(.array(ret.freeze()));
 }
 
 const std = @import("std");

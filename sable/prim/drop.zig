@@ -33,20 +33,22 @@ fn run_e(m: *sbl.Machine) !void {
     dst_sh[0] = @intCast(keep);
 
     const kind = arr.ty();
-    var ret: sbl.Array = try .init(m.gpa, dst_sh[0..src_sh.len], kind);
+    var ret = try sbl.Array.init(m.gpa, dst_sh[0..src_sh.len], kind);
     switch (kind) {
         inline else => |k| {
             const src_row = if (n >= 0) drop else 0;
             const src_off = src_row * stride;
             const len = keep * stride;
-            const src = arr.slice(k)[src_off..][0..len];
-            const dst = ret.slice(k)[0..len];
+            const src = arr.items(k)[src_off..][0..len];
+            const dst = ret.items(k)[0..len];
             @memcpy(dst, src);
-            if (k == .any) for (dst) |c| c.retain();
+            if (k == .any) for (dst) |c| {
+                _ = c.dupe();
+            };
         },
     }
 
-    m.push(.array(ret));
+    m.push(.array(ret.freeze()));
 }
 
 const Dim = sbl.Array.Dim;

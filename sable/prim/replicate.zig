@@ -15,19 +15,19 @@ pub fn run(m: *sbl.Machine) void {
     if (x.atom()) {
         if (!x.is_num()) return m.throw(.type);
         const n: usize = @trunc(x.into(.num));
-        const len = arr.length() * n;
+        const len = arr.sz() * n;
         const len_dim: i64 = @intCast(len);
 
         var out = sbl.Array.init(m.gpa, &.{len_dim}, .any) catch return m.throw(.oom);
-        var out_any = out.any_slice();
-        for (0..arr.length()) |i| {
+        var out_any = out.items(.any);
+        for (0..arr.sz()) |i| {
             const elem = arr.get(i);
             @memset(out_any[i * n ..][0..n], elem);
-            for (0..n) |_| elem.retain();
+            for (0..n) |_| _ = elem.dupe();
         }
 
         const ret = out.downcast(m.gpa) catch return m.throw(.oom);
-        return m.push(.array(ret));
+        return m.push(.array(ret.freeze()));
     }
 
     const xs = x.into(.array);
@@ -39,18 +39,18 @@ pub fn run(m: *sbl.Machine) void {
     for (xs.num_slice()) |n| len += @trunc(n);
 
     var out = sbl.Array.init(m.gpa, &.{len}, .any) catch return m.throw(.oom);
-    var out_any = out.any_slice();
+    var out_any = out.items(.any);
     var cnt: usize = 0;
     for (xs.num_slice(), 0..) |num, i| {
         const n: usize = @trunc(num);
         const elem = arr.get(i);
         @memset(out_any[cnt..][0..n], elem);
-        for (0..n) |_| elem.retain();
+        for (0..n) |_| _ = elem.dupe();
         cnt += n;
     }
 
     const ret = out.downcast(m.gpa) catch return m.throw(.oom);
-    return m.push(.array(ret));
+    return m.push(.array(ret.freeze()));
 }
 
 const sbl = @import("sbl");

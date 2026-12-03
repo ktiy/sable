@@ -11,17 +11,15 @@ pub fn run(m: *sbl.Machine, f: usize) void {
 
     const x0 = arr.get(0);
     const p = m.dat_p;
-    x0.retain();
-    m.push(x0);
+    m.push(x0.dupe());
     if (!m.call(f)) return;
     const p2 = m.dat_p;
 
     // nilad
     if (p == p2) {
-        for (1..arr.length()) |i| {
+        for (1..arr.sz()) |i| {
             const elem = arr.get(i);
-            elem.retain();
-            m.push(elem);
+            m.push(elem.dupe());
             if (!m.call(f)) return;
         }
         return;
@@ -34,22 +32,21 @@ pub fn run(m: *sbl.Machine, f: usize) void {
         return m.throw(.oom);
     };
     var ok = false;
-    defer if (!ok) res.release(m.gpa);
+    defer if (!ok) res.deinit(m.gpa);
 
-    const xs = res.slice(.any);
+    const xs = res.items(.any);
     xs[0] = y0;
 
     for (xs[1..], 1..) |*o, i| {
         const elem = arr.get(i);
-        elem.retain();
-        m.push(elem);
+        m.push(elem.dupe());
         if (!m.call(f)) return;
         o.* = m.pop();
     }
 
     const ret = res.downcast(m.gpa) catch return m.throw(.oom);
     ok = true;
-    m.push(.array(ret));
+    m.push(.array(ret.freeze()));
 }
 
 const sbl = @import("sbl");

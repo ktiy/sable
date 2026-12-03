@@ -99,7 +99,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io) !Repl {
 
 pub fn deinit(o: *Repl) void {
     o.m.deinit();
-    for (o.arrays.items) |a| a.deinit(o.gpa);
+    for (o.arrays.items) |a| a.free_buf(o.gpa);
     o.bc.deinit(o.gpa);
     o.loc.deinit(o.gpa);
     o.lambdas.deinit(o.gpa);

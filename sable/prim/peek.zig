@@ -46,25 +46,23 @@ fn run_e(m: *sbl.Machine) !void {
             // TODO: array slice views without copying?
             var res = try sbl.Array.init(m.gpa, sh[1..], .any);
 
-            for (res.any_slice(), 0..) |*elem, i| {
-                elem.* = as.get(start_idx + i);
-                elem.retain();
+            for (res.items(.any), 0..) |*elem, i| {
+                elem.* = as.get(start_idx + i).dupe();
             }
 
             _ = end_idx;
 
-            a.* = .array(res);
+            a.* = .array(res.freeze());
             as.release(m.gpa);
 
             return;
         }
 
         const i = x.coerce(.char);
-        if (i >= as.length()) return m.throw(.bounds);
+        if (i >= as.sz()) return m.throw(.bounds);
 
         const elem = as.get(i);
-        elem.retain();
-        a.* = elem;
+        a.* = elem.dupe();
 
         as.release(m.gpa);
         return;

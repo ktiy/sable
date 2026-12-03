@@ -17,8 +17,8 @@ fn run_e(m: *sbl.Machine) !void {
     if (0 == want) return m.push(.none());
 
     if (a.empty()) {
-        const ret: sbl.Array = try .init(m.gpa, &.{@intCast(want)}, .num);
-        return m.push(.array(ret));
+        const ret = try sbl.Array.init(m.gpa, &.{@intCast(want)}, .num);
+        return m.push(.array(ret.freeze()));
     }
 
     if (a.atom()) return m.throw(.nyi);
@@ -35,7 +35,7 @@ fn run_e(m: *sbl.Machine) !void {
     dst_sh[0] = @intCast(want);
 
     const kind = arr.ty();
-    const ret: sbl.Array = try .init(m.gpa, dst_sh[0..src_sh.len], kind);
+    const ret = try sbl.Array.init(m.gpa, dst_sh[0..src_sh.len], kind);
     switch (kind) {
         inline else => |k| {
             // negative n pads the front with default values
@@ -45,11 +45,13 @@ fn run_e(m: *sbl.Machine) !void {
             const dst_off = dst_row * stride;
             const len = keep * stride;
 
-            const out = ret.slice(k);
-            const src = arr.slice(k)[src_off..][0..len];
+            const out = ret.items(k);
+            const src = arr.items(k)[src_off..][0..len];
             const dst = out[dst_off..][0..len];
             @memcpy(dst, src);
-            if (k == .any) for (dst) |c| c.retain();
+            if (k == .any) for (dst) |c| {
+                _ = c.dupe();
+            };
             if (k == .char) {
                 // use space as default value for chars
                 @memset(out[0..dst_off], ' ');
@@ -58,7 +60,7 @@ fn run_e(m: *sbl.Machine) !void {
         },
     }
 
-    m.push(.array(ret));
+    m.push(.array(ret.freeze()));
 }
 
 const Dim = sbl.Array.Dim;

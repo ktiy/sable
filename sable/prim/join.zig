@@ -17,18 +17,18 @@ fn run_e(m: *sbl.Machine) !void {
     const kind = result_kind(a.*, x);
     const la = length(a.*);
     const lx = length(x);
-    const out: sbl.Array = try .init(m.gpa, &.{@intCast(la + lx)}, kind);
+    const out = try sbl.Array.init(m.gpa, &.{@intCast(la + lx)}, kind);
     fill(out, 0, a.*);
     fill(out, la, x);
 
     a.release(m.gpa);
-    a.* = .array(out);
+    a.* = .array(out.freeze());
 }
 
 fn length(x: sbl.Cell) usize {
     if (x.empty()) return 0;
     if (x.atom()) return 1;
-    return x.into(.array).length();
+    return x.into(.array).sz();
 }
 
 fn elem_kind(x: sbl.Cell) sbl.Array.Kind {
@@ -59,27 +59,26 @@ fn result_kind(a: sbl.Cell, x: sbl.Cell) sbl.Array.Kind {
     return if (ka == kx) ka else .any;
 }
 
-fn fill(dst: sbl.Array, off: usize, src: sbl.Cell) void {
+fn fill(dst: sbl.Array.Mutable, off: usize, src: sbl.Cell) void {
     if (src.empty()) return;
 
     if (src.atom()) {
         switch (dst.ty()) {
-            .any => dst.slice(.any)[off] = src,
-            inline else => |k| dst.slice(k)[off] = src.into(arr_kind(k)),
+            .any => dst.items(.any)[off] = src,
+            inline else => |k| dst.items(k)[off] = src.into(arr_kind(k)),
         }
         return;
     }
 
     const arr = src.into(.array);
-    const n = arr.length();
+    const n = arr.sz();
     if (n == 0) return;
 
     switch (dst.ty()) {
-        inline else => |k| @memcpy(dst.slice(k)[off..][0..n], arr.slice(k)),
-        .any => for (dst.slice(.any)[off..][0..n], 0..) |*elem, i| {
+        inline else => |k| @memcpy(dst.items(k)[off..][0..n], arr.items(k)),
+        .any => for (dst.items(.any)[off..][0..n], 0..) |*elem, i| {
             const w = arr.get(i);
-            w.retain();
-            elem.* = w;
+            elem.* = w.dupe();
         },
     }
 }

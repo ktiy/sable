@@ -134,15 +134,15 @@ fn apply1_homo(
     const out_arr_k = comptime @field(A.Kind, @tagName(out_k));
     const arr = x.into(.array);
 
-    const in_place = arr.ty() == out_arr_k and arr.refc() == 1;
-    const out = if (in_place) arr else try A.init(m.gpa, arr.shape(), out_arr_k);
+    const in_place = arr.ty() == out_arr_k and arr.unique() != null;
+    const out = if (in_place) arr.unique().? else try A.init(m.gpa, arr.shape(), out_arr_k);
 
-    const xs = slice(k, arr);
+    const xs = slice_const(k, arr);
     const out_s = slice(out_k, out);
     for (out_s, xs) |*o, v| o.* = Op.call(m, k, v);
 
     if (!in_place) arr.release(m.gpa);
-    return .array(out);
+    return .array(out.freeze());
 }
 
 fn apply1_het(
@@ -152,11 +152,10 @@ fn apply1_het(
 ) E!Cell {
     const arr = x.into(.array);
     const out = try A.init(m.gpa, arr.shape(), .any);
-    errdefer out.release(m.gpa);
+    errdefer out.deinit(m.gpa);
 
-    for (out.any_slice(), 0..) |*elem, i| {
-        const v = arr.get(i);
-        v.retain();
+    for (out.items(.any), 0..) |*elem, i| {
+        const v = arr.get(i).dupe();
         elem.* = apply1_e(Op, m, v) catch |e| {
             v.release(m.gpa);
             return e;
@@ -164,7 +163,8 @@ fn apply1_het(
     }
 
     arr.release(m.gpa);
-    return .array(try out.downcast(m.gpa));
+    const ret = try out.downcast(m.gpa);
+    return .array(ret.freeze());
 }
 
 fn apply_homo(
@@ -180,26 +180,26 @@ fn apply_homo(
     const out_arr_k = comptime @field(A.Kind, @tagName(out_k));
     const p = try plan(a, x);
 
-    const in_place = p.gt.ty() == out_arr_k and p.gt.refc() == 1;
-    const out = if (in_place) p.gt else try A.init(m.gpa, p.gt.shape(), out_arr_k);
+    const in_place = p.gt.ty() == out_arr_k and p.gt.unique() != null;
+    const out = if (in_place) p.gt.unique().? else try A.init(m.gpa, p.gt.shape(), out_arr_k);
 
     if (p.a_is_gt) {
         var atom_buf: [1]xk.Into() = undefined;
-        const as = slice(ak, a.into(.array));
+        const as = slice_const(ak, a.into(.array));
         const xs = elems(xk, x, &atom_buf);
         const out_s = slice(out_k, out);
         broadcast(Op, m, k, ak, xk, true, out_s, as, xs, p.rep);
     } else {
         var atom_buf: [1]ak.Into() = undefined;
         const as = elems(ak, a, &atom_buf);
-        const xs = slice(xk, x.into(.array));
+        const xs = slice_const(xk, x.into(.array));
         const out_s = slice(out_k, out);
         broadcast(Op, m, k, xk, ak, false, out_s, xs, as, p.rep);
     }
 
     if (!in_place) p.gt.release(m.gpa);
     if (p.lt) |lt| lt.release(m.gpa);
-    return .array(out);
+    return .array(out.freeze());
 }
 
 fn apply_het(
@@ -212,15 +212,13 @@ fn apply_het(
     const atom = if (p.a_is_gt) x else a;
 
     const out = try A.init(m.gpa, p.gt.shape(), .any);
-    errdefer out.release(m.gpa);
+    errdefer out.deinit(m.gpa);
 
-    for (out.any_slice(), 0..) |*elem, i| {
+    for (out.items(.any), 0..) |*elem, i| {
         const gt = p.gt.get(i);
         const lt = if (p.lt) |l| l.get(i / p.rep) else atom;
-        const av, const xv = if (p.a_is_gt) .{ gt, lt } else .{ lt, gt };
-
-        av.retain();
-        xv.retain();
+        const avr, const xvr = if (p.a_is_gt) .{ gt, lt } else .{ lt, gt };
+        const av, const xv = .{ avr.dupe(), xvr.dupe() };
 
         elem.* = apply_e(Op, m, av, xv) catch |e| {
             av.release(m.gpa);
@@ -231,7 +229,7 @@ fn apply_het(
 
     p.gt.release(m.gpa);
     if (p.lt) |lt| lt.release(m.gpa);
-    return .array(out);
+    return .array(out.freeze());
 }
 
 fn broadcast(
@@ -322,13 +320,17 @@ inline fn from(comptime k: Cell.Kind, x: k.Into()) Cell {
     };
 }
 
-fn slice(comptime k: Cell.Kind, arr: A) []k.Into() {
-    return arr.payload().data(k.Into());
+fn slice_const(comptime k: Cell.Kind, a: A) []const k.Into() {
+    return a.payload().data(k.Into());
+}
+
+fn slice(comptime k: Cell.Kind, m: A.Mutable) []k.Into() {
+    return m.arr.payload().data(k.Into());
 }
 
 fn elems(comptime k: Cell.Kind, x: Cell, buf: *[1]k.Into()) []const k.Into() {
     if (x.is_array()) {
-        return slice(k, x.into(.array));
+        return slice_const(k, x.into(.array));
     } else {
         buf[0] = x.into(k);
         return buf;

@@ -6,6 +6,7 @@ pub const Builtin = enum {
     w,
     frc,
     frb,
+    num,
     debug_array,
     q,
 };
@@ -19,6 +20,7 @@ pub const map = std.StaticStringMap(Builtin).initComptime(&.{
     .{ "frc", .frc },
     .{ "frb", .frb },
     .{ "debug_array", .debug_array },
+    .{ "num", .num },
     .{ "q", .q },
 });
 
@@ -32,6 +34,7 @@ pub fn stack_effect(b: Builtin) Stack_Effect {
         .frc => .init(1, 1),
         .frb => .init(1, 1),
         .debug_array => .init(1, 1),
+        .num => .init(1, 1),
         .q => .{ .in = 0, .out = 0, .diverge = true },
     };
 }
@@ -46,6 +49,7 @@ pub fn run(m: M, b: Builtin) void {
         .frc => if (builtin.os.tag == .freestanding) nyi(m) else frc(m),
         .frb => if (builtin.os.tag == .freestanding) nyi(m) else frb(m),
         .debug_array => debug_array(m),
+        .num => num(m),
         .q => q(m),
     };
 }
@@ -73,8 +77,7 @@ fn putc(m: M) void {
 
 fn av(m: M) void {
     const x = m.args;
-    x.retain();
-    m.push(x);
+    m.push(x.dupe());
 }
 
 fn w(m: M) void {
@@ -117,9 +120,9 @@ fn frc(m: M) void {
 
     const len: i64 = @intCast(chars.items.len);
     const ret = sbl.Array.init(m.gpa, &.{len}, .char) catch return m.throw(.oom);
-    @memcpy(ret.char_slice(), chars.items);
+    @memcpy(ret.items(.char), chars.items);
 
-    m.push(.array(ret));
+    m.push(.array(ret.freeze()));
 }
 
 fn frb(m: M) void {
@@ -136,9 +139,9 @@ fn frb(m: M) void {
 
     const len: i64 = @intCast(fb.len);
     const ret = sbl.Array.init(m.gpa, &.{len}, .byte) catch return m.throw(.oom);
-    @memcpy(ret.byte_slice(), fb);
+    @memcpy(ret.items(.byte), fb);
 
-    m.push(.array(ret));
+    m.push(.array(ret.freeze()));
 }
 
 fn debug_array(m: M) void {
@@ -146,6 +149,30 @@ fn debug_array(m: M) void {
     if (x.atom()) return m.throw(.type);
     const arr = x.into(.array);
     m.print("type: {s}\nrefc: {d}\n", .{ @tagName(arr.ty()), arr.refc() });
+}
+
+fn num(m: M) void {
+    const x = m.pop();
+    if (x.atom()) return m.throw(.type);
+
+    const arr = x.into(.array);
+    defer arr.release(m.gpa);
+
+    if (arr.ty() != .char) return m.throw(.type);
+    if (arr.ra() != 1) return m.throw(.rank);
+    if (arr.sz() >= 252) return m.throw(.domain);
+
+    var buf: [256]u8 = undefined;
+    var i: usize = 0;
+    for (arr.char_slice()) |cp_32| {
+        const cp = std.math.cast(u21, cp_32) orelse return m.throw(.domain);
+        if (!std.unicode.utf8ValidCodepoint(cp)) return m.throw(.domain);
+        const len = std.unicode.utf8Encode(cp, buf[i..]) catch return m.throw(.domain);
+        i += len;
+    }
+
+    const n = sbl.Compiler.parse_num(buf[0..i]) orelse return m.throw(.domain);
+    m.push(.num(n));
 }
 
 fn q(m: M) void {

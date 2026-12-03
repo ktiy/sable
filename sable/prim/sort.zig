@@ -26,12 +26,12 @@ fn order(m: M, xc: T, comptime ascend: bool) E!T {
     const xs = xc.into(.array);
     if (xs.header.rank != 1) return E.Rank;
 
-    var arr = try xs.prepare_write(m.gpa);
+    var arr = try xs.mutable(m.gpa);
     const sort = comptime if (ascend) std.sort.asc else std.sort.desc;
 
     switch (arr.ty()) {
         .any => {
-            std.sort.pdq(T, arr.any_slice(), {}, struct {
+            std.sort.pdq(T, arr.items(.any), {}, struct {
                 fn lt(_: void, a: T, b: T) bool {
                     return if (ascend)
                         a.compare(b) == .lt
@@ -40,11 +40,11 @@ fn order(m: M, xc: T, comptime ascend: bool) E!T {
                 }
             }.lt);
         },
-        .num => std.sort.pdq(f64, arr.num_slice(), {}, comptime sort(f64)),
-        .byte => std.sort.pdq(u8, arr.byte_slice(), {}, comptime sort(u8)),
-        .char => std.sort.pdq(u32, arr.char_slice(), {}, comptime sort(u32)),
+        .num => std.sort.pdq(f64, arr.items(.num), {}, comptime sort(f64)),
+        .byte => std.sort.pdq(u8, arr.items(.byte), {}, comptime sort(u8)),
+        .char => std.sort.pdq(u32, arr.items(.char), {}, comptime sort(u32)),
     }
-    return .array(arr);
+    return .array(arr.freeze());
 }
 
 const std = @import("std");

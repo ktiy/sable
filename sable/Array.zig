@@ -5,7 +5,7 @@ pub const Dim = i64;
 pub const Header = extern struct {
     kind: Kind = .any,
     rank: u8,
-    refc: u16,
+    refc: u32,
     len: usize,
 
     comptime {
@@ -26,11 +26,110 @@ pub const Header = extern struct {
     }
 };
 
+pub const Mutable = struct {
+    arr: Array,
+
+    pub const init = Array.init;
+
+    pub fn freeze(self: Mutable) Array {
+        return self.arr;
+    }
+
+    pub fn deinit(self: Mutable, gpa: std.mem.Allocator) void {
+        self.arr.release(gpa);
+    }
+
+    /// every element should be moved out first
+    pub fn free_buf(self: Mutable, gpa: std.mem.Allocator) void {
+        self.arr.free_buf(gpa);
+    }
+
+    pub fn get(self: Mutable, i: usize) Cell {
+        return self.arr.get(i);
+    }
+
+    pub fn items(m: Mutable, comptime k: Kind) []k.Type() {
+        assert(m.arr.ty() == k);
+        return @constCast(m.arr.items(k));
+    }
+
+    pub fn downcast(self: Mutable, gpa: std.mem.Allocator) !Mutable {
+        if (!self.arr.is_any()) return self;
+
+        const cells = self.items(.any);
+        if (cells.len == 0) return self;
+
+        const k = cells[0].k;
+        for (cells) |c| if (c.k != k) return self;
+
+        const out_k: Array.Kind = switch (k) {
+            .num => .num,
+            .byte => .byte,
+            .char => .char,
+            else => .any,
+        };
+
+        const out = try Array.init(gpa, self.shape(), out_k);
+        switch (k) {
+            .num => for (out.items(.num), cells) |*elem, x| {
+                elem.* = x.into(.num);
+            },
+            .byte => for (out.items(.byte), cells) |*elem, x| {
+                elem.* = x.into(.byte);
+            },
+            .char => for (out.items(.char), cells) |*elem, x| {
+                elem.* = x.into(.char);
+            },
+            else => return self,
+        }
+
+        self.arr.release(gpa);
+        return out;
+    }
+
+    pub fn shrink(self: Mutable, gpa: std.mem.Allocator, len: usize) !Mutable {
+        const h = self.arr.header;
+        assert(h.rank == 1);
+        assert(len <= h.len);
+
+        // Release extra items in array
+        if (self.ty() == .any) {
+            for (self.items(.any)[len..]) |*x| {
+                x.release(gpa);
+                x.* = .num(0);
+            }
+        }
+
+        const old_z = total_size(h.kind, h.rank, h.len);
+        const new_z = total_size(h.kind, h.rank, len);
+        const old_buf: [*]align(8) u8 = @ptrCast(h);
+        const new = try gpa.realloc(old_buf[0..old_z], new_z);
+
+        const nh: *align(8) Header = @ptrCast(new.ptr);
+        nh.len = len;
+        nh.payload().shape()[0] = @intCast(len);
+        return .{ .arr = .{ .header = nh } };
+    }
+
+    pub fn ty(m: Mutable) Kind {
+        return m.arr.ty();
+    }
+    pub fn ra(m: Mutable) u8 {
+        return m.arr.ra();
+    }
+    pub fn sz(m: Mutable) usize {
+        return m.arr.sz();
+    }
+    pub fn shape(m: Mutable) []i64 {
+        return m.arr.shape();
+    }
+};
+
 pub fn init(
     gpa: std.mem.Allocator,
     sh: []const Dim,
     kind: Kind,
-) !Array {
+) !Array.Mutable {
     assert(sh.len <= std.math.maxInt(u8));
 
     const rank: u8 = @truncate(sh.len);
@@ -51,17 +150,16 @@ pub fn init(
     }
 
     const ptr: Array = .{ .header = h };
+    const mut: Array.Mutable = .{ .arr = ptr };
     switch (kind) {
-        .any => @memset(ptr.any_slice(), .num(0)),
-        .num => @memset(ptr.num_slice(), 0),
-        .byte => @memset(ptr.byte_slice(), 0),
-        .char => @memset(ptr.char_slice(), 0),
+        .any => @memset(mut.items(.any), .num(0)),
+        inline .num, .byte, .char => |k| @memset(mut.items(k), 0),
     }
 
-    return ptr;
+    return mut;
 }
 
-pub fn deinit(self: Array, gpa: std.mem.Allocator) void {
+pub fn free_buf(self: Array, gpa: std.mem.Allocator) void {
     const kind = self.header.kind;
     const len = self.header.len;
     const rank = self.header.rank;
@@ -72,101 +170,42 @@ pub fn deinit(self: Array, gpa: std.mem.Allocator) void {
 }
 
 /// copy on write if `ref_count` > 1
-pub fn prepare_write(self: Array, gpa: std.mem.Allocator) !Array {
-    if (self.refc() == 1) return self;
+pub fn mutable(self: Array, gpa: std.mem.Allocator) !Mutable {
+    if (self.unique()) |m| return m;
 
     const kind = self.ty();
     const clone = try Array.init(gpa, self.shape(), kind);
     switch (kind) {
-        .any => {
-            @memcpy(clone.any_slice(), self.any_slice());
-            for (clone.any_slice()) |elem| {
-                if (elem.is_array()) {
-                    elem.into(.array).retain();
-                }
-            }
-        },
-        .num => @memcpy(clone.num_slice(), self.num_slice()),
-        .byte => @memcpy(clone.byte_slice(), self.byte_slice()),
-        .char => @memcpy(clone.char_slice(), self.char_slice()),
+        .any => Cell.copy_own(clone.items(.any), self.items(.any)),
+        inline else => |k| @memcpy(clone.items(k), self.items(k)),
     }
 
     self.release(gpa);
     return clone;
 }
 
-pub fn downcast(self: Array, gpa: std.mem.Allocator) !Array {
-    if (!self.is_any()) return self;
-
-    const cells = self.any_slice();
-    if (cells.len == 0) return self;
-
-    const k = cells[0].k;
-    for (cells) |c| if (c.k != k) return self;
-
-    const out_k: Array.Kind = switch (k) {
-        .num => .num,
-        .byte => .byte,
-        .char => .char,
-        else => .any,
-    };
-    const out = try Array.init(gpa, self.shape(), out_k);
-    switch (k) {
-        .num => for (out.num_slice(), cells) |*elem, x| {
-            elem.* = x.into(.num);
-        },
-        .byte => for (out.byte_slice(), cells) |*elem, x| {
-            elem.* = x.into(.byte);
-        },
-        .char => for (out.char_slice(), cells) |*elem, x| {
-            elem.* = x.into(.char);
-        },
-        else => return self,
-    }
-
-    self.release(gpa);
-    return out;
-}
-
-pub fn shrink(self: Array, gpa: std.mem.Allocator, len: usize) !Array {
-    const h = self.header;
-    assert(h.rank == 1);
-    assert(len <= h.len);
-
-    // Release extra items in array
-    if (self.ty() == .any) {
-        for (self.any_slice()[len..]) |*x| {
-            x.release(gpa);
-            x.* = .num(0);
-        }
-    }
-
-    const old_z = total_size(h.kind, h.rank, h.len);
-    const new_z = total_size(h.kind, h.rank, len);
-    const old_buf: [*]align(8) u8 = @ptrCast(h);
-    const new = try gpa.realloc(old_buf[0..old_z], new_z);
-
-    const nh: *align(8) Header = @ptrCast(new.ptr);
-    nh.len = len;
-    nh.payload().shape()[0] = @intCast(len);
-    return .{ .header = nh };
+pub fn unique(self: Array) ?Mutable {
+    return if (self.refc() == 1) .{ .arr = self } else null;
 }
 
 pub fn iter(self: Array) sbl.ArrayIterator {
     return .init(self);
 }
 
-pub fn retain(self: Array) void {
-    _ = @atomicRmw(u16, &self.header.refc, .Add, 1, .seq_cst);
+pub fn ref(self: Array) Array {
+    const old = @atomicRmw(u32, &self.header.refc, .Add, 1, .seq_cst);
+    assert(old != 0 and old != std.math.maxInt(u16));
+    return self;
 }
 
 pub fn release(self: Array, gpa: std.mem.Allocator) void {
-    if (@atomicRmw(u16, &self.header.refc, .Sub, 1, .seq_cst) == 1) {
-        if (self.is_any()) for (self.any_slice()) |x| {
-            x.release(gpa);
-        };
-        self.deinit(gpa);
-    }
+    const old = @atomicRmw(u32, &self.header.refc, .Sub, 1, .release);
+    assert(old != 0);
+    if (old != 1) return;
+
+    _ = @atomicLoad(u32, &self.header.refc, .acquire);
+    if (self.is_any()) for (self.items(.any)) |x| x.release(gpa);
+    self.free_buf(gpa);
 }
 
 pub fn flat_index(self: Array, is: []const usize) usize {
@@ -184,7 +223,7 @@ pub fn flat_index(self: Array, is: []const usize) usize {
     return offset;
 }
 
-pub fn slice(self: Array, comptime k: Kind) []k.Type() {
+pub fn items(self: Array, comptime k: Kind) []const k.Type() {
     assert(self.ty() == k);
     return self.header.payload().data(k.Type());
 }
@@ -228,11 +267,11 @@ pub fn ra(self: Array) u8 {
     return self.header.rank;
 }
 
-pub fn refc(self: Array) u16 {
+pub fn refc(self: Array) u32 {
     return self.header.refc;
 }
 
-pub fn length(self: Array) usize {
+pub fn sz(self: Array) usize {
     return self.header.len;
 }
 
@@ -247,6 +286,10 @@ pub fn get(self: Array, i: usize) Cell {
         .byte => return .byte(self.byte_slice()[i]),
         .char => return .char(self.char_slice()[i]),
     }
+}
+
+pub fn get_own(self: Array, i: usize) Cell {
+    return self.get(i).dupe();
 }
 
 pub const Kind = enum(u8) {
@@ -299,7 +342,8 @@ pub const Payload = struct {
 
 test "array release" {
     const gpa = std.testing.allocator;
-    const a = try Array.init(gpa, &.{ 2, 2 }, .any);
+    const m = try Array.init(gpa, &.{ 2, 2 }, .any);
+    const a = m.freeze();
     defer a.release(gpa);
 
     try std.testing.expectEqual(a.header.rank, 2);
@@ -308,12 +352,13 @@ test "array release" {
 
 test "array refc" {
     const gpa = std.testing.allocator;
-    const a = try Array.init(gpa, &.{4}, .any);
+    const m = try Array.init(gpa, &.{4}, .any);
+    const a = m.freeze();
 
-    a.retain();
+    const b = a.ref();
     try std.testing.expectEqual(a.header.refc, 2);
 
-    a.release(gpa);
+    b.release(gpa);
     try std.testing.expectEqual(a.header.refc, 1);
 
     a.release(gpa);
@@ -324,16 +369,17 @@ test "array release nested" {
 
     const y = try Array.init(gpa, &.{2}, .any);
     const x = try Array.init(gpa, &.{2}, .any);
-    x.any_slice()[1] = .array(y);
+    x.items(.any)[1] = .array(y.freeze());
 
-    x.release(gpa);
+    x.freeze().release(gpa);
 }
 
 test "array flat_index" {
     const gpa = std.testing.allocator;
     const sh = [_]i64{ 2, 2 };
 
-    const a = try Array.init(gpa, &sh, .any);
+    const m = try Array.init(gpa, &sh, .any);
+    const a = m.freeze();
     defer a.release(gpa);
 
     try std.testing.expectEqual(@as(usize, 0), a.flat_index(&.{ 0, 0 }));
@@ -345,30 +391,29 @@ test "array flat_index" {
 test "array cow" {
     const gpa = std.testing.allocator;
 
-    var x = try Array.init(gpa, &[_]i64{3}, .any);
-    for (x.any_slice(), 0..) |*elem, i| {
-        elem.k = .num;
-        elem.x.num = @floatFromInt(i);
+    var x = try Array.init(gpa, &[_]i64{3}, .num);
+    for (x.items(.num), 0..) |*elem, i| {
+        elem.* = @floatFromInt(i);
     }
 
-    var y1 = x;
-    y1.retain();
+    const a = x.freeze();
+    const b = a.ref();
+    try std.testing.expect(b.unique() == null);
 
-    var y2 = try y1.prepare_write(gpa);
+    const m = try b.mutable(gpa);
+    try std.testing.expect(a.header != m.arr.header);
+    try std.testing.expectEqual(1, a.refc());
 
-    try std.testing.expect(y1.header != y2.header);
-    try std.testing.expectEqual(@as(f64, 1), y1.any_slice()[1].into(.num));
+    m.items(.num)[2] = 9;
+    try std.testing.expectEqual(9, m.items(.num)[2]);
+    try std.testing.expectEqual(2, a.items(.num)[2]);
 
-    y2.any_slice()[2] = .num(9);
-    try std.testing.expectEqual(@as(f64, 9), y2.any_slice()[2].into(.num));
-    try std.testing.expectEqual(@as(f64, 2), y1.any_slice()[2].into(.num));
+    const h = m.arr.header;
+    const d = try m.freeze().mutable(gpa);
+    try std.testing.expect(d.arr.header == h);
 
-    const y3 = y2;
-    y2 = try y2.prepare_write(gpa);
-    try std.testing.expect(y2.header == y3.header);
-
-    y1.release(gpa);
-    y2.release(gpa);
+    a.release(gpa);
+    d.deinit(gpa);
 }
 
 const Array = @This();

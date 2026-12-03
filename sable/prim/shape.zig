@@ -17,11 +17,11 @@ pub fn run(m: *sbl.Machine) void {
     };
 
     for (sh[0..ra], 0..) |dim, i| {
-        arr.any_slice()[i] = .num(@floatFromInt(dim));
+        arr.items(.any)[i] = .num(@floatFromInt(dim));
     }
     xs.release(m.gpa);
 
-    m.push(.array(arr));
+    m.push(.array(arr.freeze()));
 }
 
 // a x -- a reshape x
@@ -39,10 +39,10 @@ pub fn re(m: *sbl.Machine) void {
         const u = x.coerce(.char);
         var arr = sbl.Array.init(m.gpa, &.{u}, .any) catch return m.throw(.oom);
 
-        for (arr.any_slice()[0..u], 0..) |*elem, i|
+        for (arr.items(.any)[0..u], 0..) |*elem, i|
             elem.* = get_wrap(a, i);
 
-        m.push(.array(arr));
+        m.push(.array(arr.freeze()));
         return;
     }
 
@@ -74,7 +74,7 @@ pub fn re(m: *sbl.Machine) void {
         const total: usize = if (a.atom())
             1
         else
-            a.into(.array).length();
+            a.into(.array).sz();
 
         if (known == 0 or total % known != 0)
             return m.throw(.rank);
@@ -83,11 +83,11 @@ pub fn re(m: *sbl.Machine) void {
     }
 
     var arr = sbl.Array.init(m.gpa, sh, .any) catch return m.throw(.oom);
-    for (arr.any_slice(), 0..) |*elem, i| {
+    for (arr.items(.any), 0..) |*elem, i| {
         elem.* = get_wrap(a, i);
     }
 
-    m.push(.array(arr));
+    m.push(.array(arr.freeze()));
 }
 
 fn get_wrap(x: sbl.Cell, i: usize) sbl.Cell {
@@ -97,6 +97,5 @@ fn get_wrap(x: sbl.Cell, i: usize) sbl.Cell {
     const idx = i % arr.header.len;
 
     const y = arr.get(idx);
-    y.retain();
-    return y;
+    return y.dupe();
 }

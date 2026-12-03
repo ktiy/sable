@@ -30,7 +30,7 @@ pub fn run(m: *sbl.Machine) void {
         inline .num, .char, .byte => |ak| {
             const k = comptime arr_kind(ak);
             const aa = a.coerce(k);
-            const elems = arr.slice(ak);
+            const elems = arr.items(ak);
             for (elems) |elem| {
                 if (elem == aa) {
                     m.push(.num(1));

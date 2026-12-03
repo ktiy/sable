@@ -160,8 +160,13 @@ pub fn compare(x: Cell, y: Cell) std.math.Order {
     };
 }
 
-pub fn retain(x: Cell) void {
-    if (x.is_array()) x.into(.array).retain();
+pub fn dupe(x: Cell) Cell {
+    if (x.is_array()) _ = x.into(.array).ref();
+    return x;
+}
+
+pub fn copy_own(dst: []Cell, src: []const Cell) void {
+    for (dst, src) |*d, s| d.* = s.dupe();
 }
 
 pub fn release(x: Cell, gpa: std.mem.Allocator) void {
