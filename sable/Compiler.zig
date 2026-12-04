@@ -153,8 +153,16 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
         },
 
         .primitive => {
-            const t = w.node(.token, n);
-            try w.emit(.{ .call_prim = sbl.primitives.run(w.kind(t)) }, n);
+            const k = w.kind(w.node(.token, n));
+            switch (k) {
+                .id => {},
+                .dup => try w.emit(.dup, n),
+                .swap => try w.emit(.swap, n),
+                .over => try w.emit(.over, n),
+                .rot => try w.emit(.rot, n),
+                .pop => try w.emit(.pop, n),
+                else => try w.emit(.{ .call_prim = sbl.primitives.run(k) }, n),
+            }
         },
 
         .symbol => switch (w.res[n]) {

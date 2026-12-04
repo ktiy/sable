@@ -20,6 +20,11 @@ pub const Program = struct {
 };
 
 pub const Inst = union(enum) {
+    dup,
+    pop,
+    swap,
+    over,
+    rot,
     call_builtin: sbl.builtins.Builtin,
     call_val: Cell,
     call_arr: usize,
@@ -37,6 +42,7 @@ pub const Inst = union(enum) {
 
     pub fn format(self: Inst, w: *std.Io.Writer) !void {
         switch (self) {
+            .dup, .pop, .swap, .over, .rot => try w.print("{s}", .{@tagName(self)}),
             .call_builtin => |x| try w.print("CALL @{s}", .{@tagName(x)}),
             .call_val => |x| try w.print("PUSH {f}", .{x}),
             .call_arr => |x| try w.print("PUSH (array #{x})", .{x}),

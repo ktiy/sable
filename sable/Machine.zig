@@ -61,6 +61,49 @@ pub fn exec(m: *Machine, base: usize) bool {
     var ip = m.ip;
 
     loop: switch (bc[ip]) {
+        .dup => {
+            @branchHint(.likely);
+            std.debug.assert(m.dat_p >= 1);
+            m.push(m.dat[m.dat_p - 1].dupe());
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .pop => {
+            @branchHint(.likely);
+            m.pop().release(m.gpa);
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .swap => {
+            @branchHint(.likely);
+            const p = m.dat_p;
+            std.debug.assert(p >= 2);
+            const i, const j = .{ p - 1, p - 2 };
+            const dat_i = m.dat[i];
+            m.dat[i] = m.dat[j];
+            m.dat[j] = dat_i;
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .over => {
+            @branchHint(.likely);
+            std.debug.assert(m.dat_p >= 2);
+            m.push(m.dat[m.dat_p - 2].dupe());
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .rot => {
+            @branchHint(.likely);
+            const p = m.dat_p;
+            std.debug.assert(p >= 3);
+            const i, const j, const k = .{ p - 1, p - 2, p - 3 };
+            const x = m.dat[k];
+            m.dat[k] = m.dat[j];
+            m.dat[j] = m.dat[i];
+            m.dat[i] = x;
+            ip += 1;
+            continue :loop bc[ip];
+        },
         .call_builtin => |id| {
             m.ip = ip + 1;
             sbl.builtins.run(m, id);
@@ -69,7 +112,7 @@ pub fn exec(m: *Machine, base: usize) bool {
             continue :loop bc[ip];
         },
         .call_val => |cell| {
-            m.push(cell);
+            m.push(cell.dupe());
             ip += 1;
             continue :loop bc[ip];
         },
@@ -265,25 +308,28 @@ pub fn set_args(m: *Machine, av: []const []const u8) !void {
 }
 
 pub fn throw(m: *Machine, e: sbl.RuntimeError.Kind) void {
+    @branchHint(.unlikely);
     m.e = .{ .kind = e };
 }
 
-pub inline fn push(m: *Machine, x: Cell) void {
+pub fn push(m: *Machine, x: Cell) void {
+    @branchHint(.likely);
     std.debug.assert(m.dat_p < dat_stack_size);
-    m.dat[@as(usize, @intCast(m.dat_p))] = x;
+    m.dat[m.dat_p] = x;
     m.dat_p += 1;
 }
 
-pub inline fn top(m: *Machine) *Cell {
+pub fn top(m: *Machine) *Cell {
+    @branchHint(.likely);
     std.debug.assert(m.dat_p > 0);
-    const dat: usize = @intCast(m.dat_p);
-    return &m.dat[dat - 1];
+    return &m.dat[m.dat_p - 1];
 }
 
 pub inline fn pop(m: *Machine) Cell {
+    @branchHint(.likely);
     std.debug.assert(m.dat_p > 0);
     m.dat_p -= 1;
-    return m.dat[@as(usize, @intCast(m.dat_p))];
+    return m.dat[m.dat_p];
 }
 
 const Machine = @This();

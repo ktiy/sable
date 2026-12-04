@@ -6,15 +6,8 @@ pub fn run(t: Token.Kind) *const Prim {
     const boolean = @import("prim/bool.zig");
     const sort = @import("prim/sort.zig");
     const shape = @import("prim/shape.zig");
-    const stack = @import("prim/stack.zig");
     const nyi = @import("prim/nyi.zig");
     return switch (t) {
-        .id => stack.id,
-        .dup => stack.dup,
-        .pop => stack.drop,
-        .swap => stack.swap,
-        .over => stack.over,
-        .rot => stack.rot,
         .iota => @import("prim/iota.zig").run,
         .length => @import("prim/length.zig").run,
         .peek => @import("prim/peek.zig").run,
