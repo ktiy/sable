@@ -4,12 +4,13 @@ prog: sbl.bc.Program,
 dat: [dat_stack_size]Cell = @splat(.none()),
 ret: [ret_stack_size]usize = @splat(0),
 ip: usize = 0,
-dat_p: Dat_P = 0,
-ret_p: Ret_P = 0,
+dat_p: usize = 0,
+ret_p: usize = 0,
 e: sbl.RuntimeError = .none,
 mem: std.ArrayList(?Cell) = .empty,
 args: sbl.Cell = .none(),
 stdout: ?*std.Io.Writer = null,
+calls_remaining: u64 = std.math.maxInt(u64),
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, p: sbl.bc.Program) Machine {
     return .{
@@ -25,6 +26,182 @@ pub fn deinit(m: *Machine) void {
         if (slot) |s| s.release(m.gpa);
     }
     m.mem.deinit(m.gpa);
+}
+
+pub fn run(m: *Machine) bool {
+    return m.call(m.ip);
+}
+
+pub fn call(m: *Machine, f: usize) bool {
+    if (m.ret_p >= ret_stack_size) {
+        m.throw(.oom);
+        return false;
+    }
+
+    if (m.calls_remaining == 0) {
+        m.throw(.limit);
+        return false;
+    }
+    m.calls_remaining -= 1;
+
+    const base = m.ret_p;
+    m.ret[base] = m.ip;
+    m.ret_p += 1;
+    m.ip = f;
+
+    if (m.exec(base)) return true;
+
+    m.ret_p = base;
+    return false;
+}
+
+pub fn exec(m: *Machine, base: usize) bool {
+    const bc = m.prog.bc;
+    const lambdas = m.prog.lambdas;
+    var ip = m.ip;
+
+    loop: switch (bc[ip]) {
+        .call_builtin => |id| {
+            m.ip = ip + 1;
+            sbl.builtins.run(m, id);
+            if (m.e.kind != .none) return false;
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .call_val => |cell| {
+            m.push(cell);
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .call_arr => |idx| {
+            m.push(.array(m.prog.arrays[idx].ref()));
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .call_sym => |i| {
+            const maybe = if (i < m.mem.items.len) m.mem.items[i] else null;
+            const x = maybe orelse {
+                m.throw(.unbound);
+                return m.fail_at(ip);
+            };
+
+            m.push(x.dupe());
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .call_prim => |prim| {
+            m.ip = ip + 1;
+            prim(m);
+            if (m.e.kind != .none) return false;
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .call_lam => |idx| {
+            if (m.ret_p >= ret_stack_size) {
+                m.throw(.oom);
+                return m.fail_at(ip);
+            }
+
+            m.ret[m.ret_p] = ip + 1;
+            m.ret_p += 1;
+            ip = lambdas[idx];
+            continue :loop bc[ip];
+        },
+        .call_lam_mod => |x| {
+            m.ip = ip + 1;
+            const mod = sbl.primitives.mod(x.mod);
+            mod(m, lambdas[x.lam]);
+            if (m.e.kind != .none) return false;
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .copy => |n| {
+            const p = m.dat_p;
+            std.debug.assert(p >= n);
+            if (p + n > dat_stack_size) {
+                m.throw(.oom);
+                return m.fail_at(ip);
+            }
+            for (0..n) |i| {
+                const c = m.dat[p - n + i];
+                m.push(c.dupe());
+            }
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .jump => |off| {
+            ip += @as(usize, off) + 1;
+            continue :loop bc[ip];
+        },
+        .jump_ifz => |off| {
+            const c = m.pop();
+            const zero = switch (c.k) {
+                inline .num, .byte, .char => |k| c.into(k) == 0,
+                .none => true,
+                .array => {
+                    c.release(m.gpa);
+                    m.throw(.type);
+                    return m.fail_at(ip);
+                },
+            };
+            if (zero) ip += @as(usize, off);
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .pop_into_sym => |i| {
+            const val = m.pop();
+            const slot = m.slot_ptr(i) catch {
+                val.release(m.gpa);
+                m.throw(.oom);
+                return false;
+            };
+            if (slot.*) |old| old.release(m.gpa);
+            slot.* = val;
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .pop_into_arr => |num| {
+            const arr = sbl.Array.init(m.gpa, &.{@intCast(num)}, .any) catch {
+                m.throw(.oom);
+                return m.fail_at(ip);
+            };
+            const slice = arr.items(.any);
+            for (0..num) |j| {
+                const i = num - 1 - j;
+                slice[i] = m.pop();
+            }
+
+            m.push(.array(arr.freeze()));
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .clear_syms => |c| {
+            const i, const j = .{ c.i, c.j };
+            const end = @min(j, m.mem.items.len);
+
+            for (m.mem.items[i..end]) |*slot| {
+                if (slot.*) |x| x.release(m.gpa);
+                slot.* = null;
+            }
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .ret => {
+            m.ret_p -= 1;
+            ip = m.ret[m.ret_p];
+            if (m.ret_p == base) {
+                m.ip = ip;
+                return true;
+            }
+            continue :loop bc[ip];
+        },
+    }
+    return true;
+}
+
+inline fn fail_at(m: *Machine, ip: usize) bool {
+    m.ip = ip + 1;
+    return false;
 }
 
 pub fn unwind(m: *Machine) void {
@@ -91,168 +268,28 @@ pub fn throw(m: *Machine, e: sbl.RuntimeError.Kind) void {
     m.e = .{ .kind = e };
 }
 
-pub fn step(m: *Machine) bool {
-    if (m.ip >= m.prog.bc.len) return false;
-    const op = m.prog.bc[m.ip];
-    m.ip += 1;
-
-    if (m.e.kind != .none) return false;
-    switch (op) {
-        .call_builtin => |id| {
-            sbl.builtins.run(m, id);
-        },
-        .call_val => |cell| {
-            m.push(cell);
-        },
-        .call_arr => |idx| {
-            const x = m.prog.arrays[idx].ref();
-            m.push(.array(x.ref()));
-        },
-        .call_sym => |i| {
-            const maybe = if (i < m.mem.items.len) m.mem.items[i] else null;
-            if (maybe) |x| {
-                m.push(x.dupe());
-                return true;
-            }
-            m.throw(.unbound);
-            return false;
-        },
-        .call_prim => |tok| {
-            const prim = sbl.primitives.run(tok);
-            prim(m);
-            return m.e.kind == .none;
-        },
-        .call_lam => |idx| {
-            m.ret[@as(usize, @intCast(m.ret_p))] = m.ip;
-            m.ret_p += 1;
-            m.ip = m.prog.lambdas[idx];
-        },
-        .call_lam_mod => |x| {
-            const idx, const tok = .{ x.lam, x.mod };
-            const lam = m.prog.lambdas[idx];
-            const mod = sbl.primitives.mod(tok);
-            mod(m, lam);
-            return m.e.kind == .none;
-        },
-        .copy => |n| {
-            const p: usize = @intCast(m.dat_p);
-            std.debug.assert(p >= n);
-            if (p + n > dat_stack_size) {
-                m.throw(.oom);
-                return false;
-            }
-            for (0..n) |i| {
-                const c = m.dat[p - n + i];
-                m.push(c.dupe());
-            }
-        },
-        .jump => |off| m.ip += off,
-        .jump_ifz => |off| {
-            const c = m.pop();
-            const zero = switch (c.k) {
-                inline .num, .byte, .char => |k| c.into(k) == 0,
-                .none => true,
-                .array => {
-                    c.release(m.gpa);
-                    m.throw(.type);
-                    return false;
-                },
-            };
-            if (zero) m.ip += off;
-        },
-        .pop_into_sym => |i| {
-            const val = m.pop();
-            const slot = m.slot_ptr(i) catch {
-                val.release(m.gpa);
-                m.throw(.oom);
-                return false;
-            };
-            if (slot.*) |old| old.release(m.gpa);
-            slot.* = val;
-        },
-        .pop_into_arr => |num| {
-            const arr = sbl.Array.init(m.gpa, &.{@intCast(num)}, .any) catch {
-                m.throw(.oom);
-                return false;
-            };
-            const slice = arr.items(.any);
-            for (0..num) |j| {
-                const i = num - 1 - j;
-                slice[i] = m.pop();
-            }
-
-            m.push(.array(arr.freeze()));
-        },
-        .clear_syms => |c| {
-            const i, const j = .{ c.i, c.j };
-            const end = @min(j, m.mem.items.len);
-
-            for (m.mem.items[i..end]) |*slot| {
-                if (slot.*) |x| x.release(m.gpa);
-                slot.* = null;
-            }
-        },
-        .ret => {
-            if (m.ret_p <= 0) {
-                return false;
-            }
-            m.ret_p -= 1;
-            const ret = m.ret[@as(usize, @intCast(m.ret_p))];
-            m.ip = ret;
-        },
-    }
-    return true;
-}
-
-pub fn push(m: *Machine, x: Cell) void {
+pub inline fn push(m: *Machine, x: Cell) void {
     std.debug.assert(m.dat_p < dat_stack_size);
     m.dat[@as(usize, @intCast(m.dat_p))] = x;
     m.dat_p += 1;
 }
 
-pub fn top(m: *Machine) *Cell {
+pub inline fn top(m: *Machine) *Cell {
     std.debug.assert(m.dat_p > 0);
     const dat: usize = @intCast(m.dat_p);
     return &m.dat[dat - 1];
 }
 
-pub fn pop(m: *Machine) Cell {
+pub inline fn pop(m: *Machine) Cell {
     std.debug.assert(m.dat_p > 0);
     m.dat_p -= 1;
     return m.dat[@as(usize, @intCast(m.dat_p))];
-}
-
-pub fn call(m: *Machine, f: usize) bool {
-    if (m.ret_p >= ret_stack_size) {
-        m.throw(.oom);
-        return false;
-    }
-
-    const depth = m.ret_p;
-    m.ret[@as(usize, @intCast(depth))] = m.ip;
-    m.ret_p += 1;
-    m.ip = f;
-
-    while (m.ret_p > depth) {
-        if (!m.step()) {
-            if (m.e.kind == .none) {
-                // ?
-                m.throw(.nyi);
-            }
-            m.ret_p = depth;
-            return false;
-        }
-    }
-
-    return true;
 }
 
 const Machine = @This();
 
 const dat_stack_size = 256;
 const ret_stack_size = 256;
-const Dat_P = std.math.IntFittingRange(-1, dat_stack_size);
-const Ret_P = std.math.IntFittingRange(-1, ret_stack_size);
 
 const builtin = @import("builtin");
 const std = @import("std");

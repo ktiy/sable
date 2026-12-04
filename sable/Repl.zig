@@ -212,7 +212,7 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
     o.m.ret_p = 0;
     o.m.e = .none;
 
-    while (o.m.step()) {}
+    _ = o.m.run();
 
     if (o.m.e.kind != .none) {
         o.r.write_bytes("!");

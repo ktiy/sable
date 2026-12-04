@@ -178,7 +178,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
             try m.set_args(sa.items);
         }
 
-        while (m.step()) {}
+        _ = m.run();
         try stdout.flush();
 
         if (m.e.kind != .none) {

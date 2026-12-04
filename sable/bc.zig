@@ -24,7 +24,7 @@ pub const Inst = union(enum) {
     call_val: Cell,
     call_arr: usize,
     call_sym: u32,
-    call_prim: Token.Kind,
+    call_prim: *const sbl.primitives.Prim,
     call_lam: usize,
     call_lam_mod: struct { lam: u32, mod: Token.Kind },
     copy: u32,

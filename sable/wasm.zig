@@ -82,14 +82,10 @@ fn run(ally: std.mem.Allocator, text: []const u8, max_steps: u32, w: *std.Io.Wri
 
     var m = sbl.Machine.init(ally, io, prog);
     defer m.deinit();
+
+    m.calls_remaining = max_steps;
     m.stdout = w;
-    var cnt: u64 = 0;
-    while (m.step()) : (cnt += 1) {
-        if (cnt >= max_steps) {
-            try w.print("sorry\n", .{});
-            return false;
-        }
-    }
+    _ = m.run();
 
     if (m.e.kind != .none) {
         try m.e.report(w, src.content);
@@ -193,6 +189,7 @@ fn class(k: sbl.Token.Kind) ?[]const u8 {
         => "monad",
 
         .peek,
+        .index_of,
         .take,
         .drop,
         .reshape,

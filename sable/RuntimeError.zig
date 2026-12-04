@@ -19,6 +19,7 @@ pub const Kind = enum {
     type,
     os,
     unbound,
+    limit,
 };
 
 pub const none = RuntimeError{ .kind = .none };

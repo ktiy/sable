@@ -7,6 +7,7 @@ pub const Header = extern struct {
     rank: u8,
     refc: u32,
     len: usize,
+    _: usize,
 
     comptime {
         assert(@sizeOf(Header) % 8 == 0);
@@ -193,17 +194,18 @@ pub fn iter(self: Array) sbl.ArrayIterator {
 }
 
 pub fn ref(self: Array) Array {
-    const old = @atomicRmw(u32, &self.header.refc, .Add, 1, .seq_cst);
-    assert(old != 0 and old != std.math.maxInt(u16));
+    const rc = &self.header.refc;
+    assert(rc.* != 0 and rc.* != std.math.maxInt(u32));
+    rc.* += 1;
     return self;
 }
 
 pub fn release(self: Array, gpa: std.mem.Allocator) void {
-    const old = @atomicRmw(u32, &self.header.refc, .Sub, 1, .release);
-    assert(old != 0);
-    if (old != 1) return;
+    const rc = &self.header.refc;
+    assert(rc.* != 0);
+    rc.* -= 1;
+    if (rc.* != 0) return;
 
-    _ = @atomicLoad(u32, &self.header.refc, .acquire);
     if (self.is_any()) for (self.items(.any)) |x| x.release(gpa);
     self.free_buf(gpa);
 }

@@ -154,7 +154,7 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
 
         .primitive => {
             const t = w.node(.token, n);
-            try w.emit(.{ .call_prim = w.kind(t) }, n);
+            try w.emit(.{ .call_prim = sbl.primitives.run(w.kind(t)) }, n);
         },
 
         .symbol => switch (w.res[n]) {
