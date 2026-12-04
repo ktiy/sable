@@ -49,9 +49,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var gpa_state = std.heap.DebugAllocator(.{}){};
-    defer _ = gpa_state.deinit();
-    const gpa = gpa_state.allocator();
+    const gpa = std.heap.smp_allocator;
 
     const args = try init.args.toSlice(arena);
 

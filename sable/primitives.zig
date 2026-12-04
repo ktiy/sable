@@ -1,7 +1,3 @@
-const std = @import("std");
-const sbl = @import("sbl");
-const Token = sbl.Token;
-
 pub const Prim = fn (m: *sbl.Machine) void;
 pub const Mod = fn (m: *sbl.Machine, f: usize) void;
 
@@ -53,6 +49,50 @@ pub fn run(t: Token.Kind) *const Prim {
     };
 }
 
+pub fn stack_effect(t: Token.Kind) ?StackEffect {
+    return switch (t) {
+        .id => StackEffect.init(1, 1),
+        .dup => StackEffect.init(1, 2),
+        .pop => StackEffect.init(1, 0),
+        .swap => StackEffect.init(2, 2),
+        .over => StackEffect.init(2, 3),
+        .rot => StackEffect.init(3, 3),
+        .iota,
+        .shape,
+        .length,
+        .order_up,
+        .order_down,
+        .not,
+        => StackEffect.monad,
+        .peek,
+        .take,
+        .drop,
+        .reshape,
+        .replicate,
+        .partition,
+        .join,
+        .member,
+        .add,
+        .sub,
+        .mul,
+        .div,
+        .pow,
+        .mod,
+        .eq,
+        .neq,
+        .lt,
+        .lt_eq,
+        .gt,
+        .gt_eq,
+        .b_and,
+        .b_or,
+        .min,
+        .max,
+        => StackEffect.dyad,
+        else => null,
+    };
+}
+
 pub fn mod(t: Token.Kind) *const Mod {
     return switch (t) {
         .fold => @import("mod/fold.zig").run,
@@ -76,3 +116,8 @@ pub fn is_mod(k: Token.Kind) bool {
     const x: u8 = @backingInt(k);
     return x >= i and x <= j;
 }
+
+const std = @import("std");
+const sbl = @import("sbl");
+const Token = sbl.Token;
+const StackEffect = sbl.bc.StackEffect;

@@ -284,49 +284,7 @@ fn guard(x: *Self, idx: Node.Index, node: Node) E!StackEffect {
     return head.then(arms);
 }
 
-fn primitive_effect(kind: Token.Kind) ?StackEffect {
-    return switch (kind) {
-        .id => StackEffect.init(1, 1),
-        .dup => StackEffect.init(1, 2),
-        .pop => StackEffect.init(1, 0),
-        .swap => StackEffect.init(2, 2),
-        .over => StackEffect.init(2, 3),
-        .rot => StackEffect.init(3, 3),
-        .iota,
-        .shape,
-        .length,
-        .order_up,
-        .order_down,
-        .not,
-        => StackEffect.monad,
-        .peek,
-        .take,
-        .drop,
-        .reshape,
-        .replicate,
-        .partition,
-        .join,
-        .member,
-        .add,
-        .sub,
-        .mul,
-        .div,
-        .pow,
-        .mod,
-        .eq,
-        .neq,
-        .lt,
-        .lt_eq,
-        .gt,
-        .gt_eq,
-        .b_and,
-        .b_or,
-        .min,
-        .max,
-        => StackEffect.dyad,
-        else => null,
-    };
-}
+const primitive_effect = sbl.primitives.stack_effect;
 
 fn intern(x: *Self, t: Token.Index) E!Symbol {
     return x.st.intern(x.ts.items(.pos)[t].slice(x.buf));

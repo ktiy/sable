@@ -69,7 +69,7 @@ pub fn array(x: Array) Cell {
     };
 }
 
-pub fn is_array(x: Cell) bool {
+pub inline fn is_array(x: Cell) bool {
     return x.k == .array;
 }
 
