@@ -9,17 +9,33 @@ pub fn run(m: *sbl.Machine, f: usize) void {
     const arr = x.into(.array);
     defer arr.release(m.gpa);
 
-    const x0 = arr.get(0);
+    const n = arr.sz();
+    if (n == 0) {
+        m.push(.none());
+        return;
+    }
+
+    switch (arr.ty()) {
+        inline else => |k| each(m, f, arr, k),
+    }
+}
+
+fn each(
+    m: *sbl.Machine,
+    f: usize,
+    arr: sbl.Array,
+    comptime k: sbl.Array.Kind,
+) void {
+    const src = arr.items(k);
+
     const p = m.dat_p;
-    m.push(x0.dupe());
+    m.push(elem(k, src[0]));
     if (!m.call(f)) return;
-    const p2 = m.dat_p;
 
     // nilad
-    if (p == p2) {
-        for (1..arr.sz()) |i| {
-            const elem = arr.get(i);
-            m.push(elem.dupe());
+    if (p == m.dat_p) {
+        for (src[1..]) |v| {
+            m.push(elem(k, v));
             if (!m.call(f)) return;
         }
         return;
@@ -27,27 +43,118 @@ pub fn run(m: *sbl.Machine, f: usize) void {
 
     // monad
     const y0 = m.pop();
-    const res = sbl.Array.init(m.gpa, arr.shape(), .any) catch {
+    var out = Buf.init(m.gpa, arr.shape(), y0) orelse {
         y0.release(m.gpa);
         return m.throw(.oom);
     };
-    var ok = false;
-    defer if (!ok) res.deinit(m.gpa);
+    if (!out.put(m.gpa, 0, y0)) return m.throw(.oom);
 
-    const xs = res.items(.any);
-    xs[0] = y0;
-
-    for (xs[1..], 1..) |*o, i| {
-        const elem = arr.get(i);
-        m.push(elem.dupe());
-        if (!m.call(f)) return;
-        o.* = m.pop();
+    for (src[1..], 1..) |v, i| {
+        m.push(elem(k, v));
+        if (!m.call(f)) return out.abort(m.gpa, i);
+        if (!out.put(m.gpa, i, m.pop())) {
+            out.abort(m.gpa, i);
+            return m.throw(.oom);
+        }
     }
 
-    const ret = res.downcast(m.gpa) catch return m.throw(.oom);
-    ok = true;
-    m.push(.array(ret.freeze()));
+    const ret = out.finish(m) orelse return m.throw(.oom);
+    m.push(.array(ret));
 }
+
+inline fn elem(comptime k: sbl.Array.Kind, x: k.Type()) sbl.Cell {
+    return switch (k) {
+        .num => .num(x),
+        .byte => .byte(x),
+        .char => .char(x),
+        .any => x.dupe(),
+    };
+}
+
+// start typed and only widen if later results don't match
+const Buf = struct {
+    buf: sbl.Array.Mutable,
+
+    fn init(gpa: std.mem.Allocator, sh: []const sbl.Array.Dim, y0: sbl.Cell) ?Buf {
+        const kind = ty(y0) orelse .any;
+        const buf = sbl.Array.init(gpa, sh, kind) catch return null;
+        return .{ .buf = buf };
+    }
+
+    fn put(o: *Buf, gpa: std.mem.Allocator, i: usize, y: sbl.Cell) bool {
+        switch (o.buf.ty()) {
+            inline .num, .byte, .char => |k| {
+                const ck = comptime cell_ty(k);
+                if (y.k == ck) {
+                    o.buf.items(k)[i] = y.into(ck);
+                    return true;
+                }
+                o.widen(gpa, i) catch {
+                    y.release(gpa);
+                    return false;
+                };
+                o.buf.items(.any)[i] = y;
+                return true;
+            },
+            .any => {
+                o.buf.items(.any)[i] = y;
+                return true;
+            },
+        }
+    }
+
+    fn widen(o: *Buf, gpa: std.mem.Allocator, i: usize) !void {
+        const old = o.buf;
+        const new = try sbl.Array.init(gpa, old.shape(), .any);
+        const dst = new.items(.any);
+
+        switch (old.ty()) {
+            inline .num, .byte, .char => |k| {
+                for (old.items(k)[0..i], dst[0..i]) |x, *d| {
+                    d.* = elem(k, x);
+                }
+            },
+            .any => unreachable,
+        }
+
+        old.free_buf(gpa);
+        o.buf = new;
+    }
+
+    fn abort(o: *Buf, gpa: std.mem.Allocator, filled: usize) void {
+        if (o.buf.ty() == .any) {
+            for (o.buf.items(.any)[0..filled]) |c| c.release(gpa);
+        }
+        o.buf.free_buf(gpa);
+    }
+
+    fn finish(o: *Buf, m: *sbl.Machine) ?sbl.Array {
+        if (o.buf.ty() != .any) return o.buf.freeze();
+        const ret = o.buf.downcast(m.gpa) catch {
+            o.abort(m.gpa, o.buf.sz());
+            return null;
+        };
+        return ret.freeze();
+    }
+
+    fn cell_ty(comptime k: sbl.Array.Kind) sbl.Cell.Kind {
+        return switch (k) {
+            .num => .num,
+            .byte => .byte,
+            .char => .char,
+            .any => unreachable,
+        };
+    }
+
+    fn ty(c: sbl.Cell) ?sbl.Array.Kind {
+        return switch (c.k) {
+            .num => .num,
+            .byte => .byte,
+            .char => .char,
+            else => null,
+        };
+    }
+};
 
 const sbl = @import("sbl");
 const std = @import("std");

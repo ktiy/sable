@@ -83,7 +83,7 @@ pub const Mutable = struct {
             else => return self,
         }
 
-        self.arr.release(gpa);
+        self.arr.free_buf(gpa);
         return out;
     }
 
