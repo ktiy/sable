@@ -11,13 +11,13 @@ pub fn run(m: *sbl.Machine) void {
     const xs = xc.into(.array);
     const sh = xs.shape();
     const ra = xs.header.rank;
-    var arr = sbl.Array.init(m.gpa, &.{ra}, .any) catch {
+    var arr = sbl.Array.init(m.gpa, &.{ra}, .num) catch {
         xs.release(m.gpa);
         return m.throw(.oom);
     };
 
-    for (sh[0..ra], 0..) |dim, i| {
-        arr.items(.any)[i] = .num(@floatFromInt(dim));
+    for (sh[0..ra], arr.items(.num)) |dim, *dst| {
+        dst.* = @floatFromInt(dim);
     }
     xs.release(m.gpa);
 
@@ -50,10 +50,16 @@ pub fn re(m: *sbl.Machine) void {
     const ra = xs.header.rank;
     if (ra != 1) return m.throw(.rank);
 
-    // TODO: can we avoid temporary allocation here ...
     const sh_len = xs.header.len;
-    const sh = m.gpa.alloc(sbl.Array.Dim, sh_len) catch return m.throw(.oom);
-    defer m.gpa.free(sh);
+    var sh_stack: [16]sbl.Array.Dim = undefined;
+
+    const heap = sh_len > sh_stack.len;
+    const sh: []sbl.Array.Dim = if (heap)
+        m.gpa.alloc(sbl.Array.Dim, sh_len) catch return m.throw(.oom)
+    else
+        sh_stack[0..sh_len];
+
+    defer if (heap) m.gpa.free(sh);
 
     var auto: ?usize = null;
     var known: usize = 1;
@@ -82,12 +88,84 @@ pub fn re(m: *sbl.Machine) void {
         sh[i] = @intCast(total / known);
     }
 
-    var arr = sbl.Array.init(m.gpa, sh, .any) catch return m.throw(.oom);
-    for (arr.items(.any), 0..) |*elem, i| {
-        elem.* = get_wrap(a, i);
+    const arr = reshape(m.gpa, a, sh) catch return m.throw(.oom);
+    m.push(.array(arr));
+}
+
+fn reshape(
+    gpa: std.mem.Allocator,
+    a: sbl.Cell,
+    sh: []const sbl.Array.Dim,
+) !sbl.Array {
+    if (a.atom()) return fill_atom(gpa, a, sh);
+
+    const aa = a.into(.array);
+    const src_len = aa.sz();
+    const k = aa.ty();
+
+    var mut = try sbl.Array.init(gpa, sh, k);
+    switch (k) {
+        .num => {
+            const src = aa.num_slice();
+            const dst = mut.items(.num);
+            for (dst, 0..) |*elem, i| {
+                elem.* = src[i % src_len];
+            }
+        },
+        .byte => {
+            const src = aa.byte_slice();
+            const dst = mut.items(.byte);
+            for (dst, 0..) |*elem, i| {
+                elem.* = src[i % src_len];
+            }
+        },
+        .char => {
+            const src = aa.char_slice();
+            const dst = mut.items(.char);
+            for (dst, 0..) |*elem, i| {
+                elem.* = src[i % src_len];
+            }
+        },
+        .any => {
+            const dst = mut.items(.any);
+            for (dst, 0..) |*elem, i| {
+                elem.* = aa.get_own(i % src_len);
+            }
+        },
     }
 
-    m.push(.array(arr.freeze()));
+    return mut.freeze();
+}
+
+fn fill_atom(
+    gpa: std.mem.Allocator,
+    atom: sbl.Cell,
+    sh: []const sbl.Array.Dim,
+) !sbl.Array {
+    switch (atom.k) {
+        .num => {
+            var mut = try sbl.Array.init(gpa, sh, .num);
+            @memset(mut.items(.num), atom.into(.num));
+            return mut.freeze();
+        },
+        .byte => {
+            var mut = try sbl.Array.init(gpa, sh, .byte);
+            @memset(mut.items(.num), atom.into(.byte));
+            return mut.freeze();
+        },
+        .char => {
+            var mut = try sbl.Array.init(gpa, sh, .num);
+            @memset(mut.items(.num), atom.into(.byte));
+            return mut.freeze();
+        },
+        else => {
+            var mut = try sbl.Array.init(gpa, sh, .any);
+            for (mut.items(.any)) |*elem| {
+                elem.* = atom.dupe();
+            }
+            return mut.freeze();
+        },
+    }
 }
 
 fn get_wrap(x: sbl.Cell, i: usize) sbl.Cell {

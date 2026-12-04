@@ -142,7 +142,8 @@ fn apply1_homo(
     for (out_s, xs) |*o, v| o.* = Op.call(m, k, v);
 
     if (!in_place) arr.release(m.gpa);
-    return .array(out.freeze());
+    const ret = try out.downcast(m.gpa);
+    return .array(ret.freeze());
 }
 
 fn apply1_het(
@@ -199,7 +200,8 @@ fn apply_homo(
 
     if (!in_place) p.gt.release(m.gpa);
     if (p.lt) |lt| lt.release(m.gpa);
-    return .array(out.freeze());
+    const ret = try out.downcast(m.gpa);
+    return .array(ret.freeze());
 }
 
 fn apply_het(
@@ -229,7 +231,8 @@ fn apply_het(
 
     p.gt.release(m.gpa);
     if (p.lt) |lt| lt.release(m.gpa);
-    return .array(out.freeze());
+    const ret = try out.downcast(m.gpa);
+    return .array(ret.freeze());
 }
 
 fn broadcast(
