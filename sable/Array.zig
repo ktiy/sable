@@ -7,7 +7,6 @@ pub const Header = extern struct {
     rank: u8,
     refc: u32,
     len: usize,
-    _: usize,
 
     comptime {
         assert(@sizeOf(Header) % 8 == 0);
@@ -152,10 +151,10 @@ pub fn init(
 
     const ptr: Array = .{ .header = h };
     const mut: Array.Mutable = .{ .arr = ptr };
-    switch (kind) {
-        .any => @memset(mut.items(.any), .num(0)),
-        inline .num, .byte, .char => |k| @memset(mut.items(k), 0),
-    }
+    //switch (kind) {
+    //    .any => @memset(mut.items(.any), .num(0)),
+    //    inline .num, .byte, .char => |k| @memset(mut.items(k), 0),
+    //}
 
     return mut;
 }

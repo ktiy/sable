@@ -142,8 +142,7 @@ fn apply1_homo(
     for (out_s, xs) |*o, v| o.* = Op.call(m, k, v);
 
     if (!in_place) arr.release(m.gpa);
-    const ret = try out.downcast(m.gpa);
-    return .array(ret.freeze());
+    return .array(out.freeze());
 }
 
 fn apply1_het(
@@ -179,7 +178,7 @@ fn apply_homo(
     const k = comptime ak.promote(xk);
     const out_k = comptime Op.out(k);
     const out_arr_k = comptime @field(A.Kind, @tagName(out_k));
-    const p = try plan(a, x);
+    const p = try plan(a, x, out_arr_k);
 
     const in_place = p.gt.ty() == out_arr_k and p.gt.unique() != null;
     const out = if (in_place) p.gt.unique().? else try A.init(m.gpa, p.gt.shape(), out_arr_k);
@@ -200,8 +199,7 @@ fn apply_homo(
 
     if (!in_place) p.gt.release(m.gpa);
     if (p.lt) |lt| lt.release(m.gpa);
-    const ret = try out.downcast(m.gpa);
-    return .array(ret.freeze());
+    return .array(out.freeze());
 }
 
 fn apply_het(
@@ -210,7 +208,7 @@ fn apply_het(
     a: Cell,
     x: Cell,
 ) E!Cell {
-    const p = try plan(a, x);
+    const p = try plan(a, x, null);
     const atom = if (p.a_is_gt) x else a;
 
     const out = try A.init(m.gpa, p.gt.shape(), .any);
@@ -247,6 +245,15 @@ fn broadcast(
     lts: []const lt_k.Into(),
     rep: usize,
 ) void {
+    if (rep == 1) {
+        for (xs, gts, lts) |*elem, gt, lt| {
+            const g = lift(gt_k, k, gt);
+            const l = lift(lt_k, k, lt);
+            elem.* = if (gt_left) Op.call(m, k, g, l) else Op.call(m, k, l, g);
+        }
+        return;
+    }
+
     for (lts, 0..) |lt, j| {
         const l = lift(lt_k, k, lt);
         const i = j * rep;
@@ -264,7 +271,7 @@ const Plan = struct {
     rep: usize,
 };
 
-fn plan(a: Cell, x: Cell) E!Plan {
+fn plan(a: Cell, x: Cell, out_k: ?A.Kind) E!Plan {
     var a_is_gt: bool = undefined;
     var gt: A = undefined;
     var lt: ?A = undefined;
@@ -279,7 +286,10 @@ fn plan(a: Cell, x: Cell) E!Plan {
         lt = null;
     } else {
         const aa, const xa = .{ a.into(.array), x.into(.array) };
-        a_is_gt = aa.ra() > xa.ra();
+        a_is_gt = if (aa.ra() != xa.ra())
+            aa.ra() > xa.ra()
+        else
+            reusable(aa, out_k) and !reusable(xa, out_k);
         gt, lt = if (a_is_gt) .{ aa, xa } else .{ xa, aa };
     }
 
@@ -295,6 +305,10 @@ fn plan(a: Cell, x: Cell) E!Plan {
         rep *= @intCast(dim);
 
     return .{ .gt = gt, .lt = lt, .a_is_gt = a_is_gt, .rep = rep };
+}
+
+fn reusable(arr: A, out_k: ?A.Kind) bool {
+    return out_k != null and arr.ty() == out_k.? and arr.refc() == 1;
 }
 
 fn kind_elem(x: Cell) Cell.Kind {
