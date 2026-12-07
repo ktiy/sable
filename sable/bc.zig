@@ -70,6 +70,10 @@ pub const StackEffect = struct {
         return .{ .in = in, .out = out };
     }
 
+    pub fn eq(a: StackEffect, b: StackEffect) bool {
+        return a.diverge and b.diverge or (a.in == b.in and a.out == b.out);
+    }
+
     pub const nilad: StackEffect = .init(0, 1);
     pub const monad: StackEffect = .init(1, 1);
     pub const dyad: StackEffect = .init(2, 1);

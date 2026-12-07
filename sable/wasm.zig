@@ -180,48 +180,24 @@ fn class(k: sbl.Token.Kind) ?[]const u8 {
         .rot,
         => "stack",
 
-        .iota,
-        .shape,
-        .length,
-        .order_up,
-        .order_down,
-        .not,
-        => "monad",
-
-        .peek,
-        .index_of,
-        .take,
-        .drop,
-        .reshape,
-        .replicate,
-        .partition,
-        .join,
-        .member,
-        .eq,
-        .neq,
-        .lt,
-        .lt_eq,
-        .gt,
-        .gt_eq,
-        .b_and,
-        .b_or,
-        .add,
-        .sub,
-        .mul,
-        .div,
-        .pow,
-        .mod,
-        .min,
-        .max,
-        => "dyad",
-
-        .fold,
-        .each,
-        .cells,
-        .scan,
-        => "mod",
-
         .symbol, .newline, .eof, .unknown => null,
+
+        else => {
+            if (k.is_prim()) {
+                const p = sbl.primitives.Prim.from(k);
+                const ef = sbl.primitives.stack_effect(p);
+                if (ef.eq(.monad)) {
+                    return "monad";
+                }
+                if (ef.eq(.dyad)) {
+                    return "dyad";
+                }
+            } else if (k.is_mod()) {
+                return "mod";
+            }
+
+            return null;
+        },
     };
 }
 
