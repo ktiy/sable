@@ -52,8 +52,28 @@ pub fn build(b: *std.Build) void {
         .install_dir = .prefix,
         .install_subdir = "www",
     });
+
+    const web_pad_header = b.fmt(
+        \\let glyphs = Array.from("{s}");
+        \\let glyph_keys = Array.from("{s}");
+        \\
+        \\
+    , .{ glyphs.glyphs, glyphs.keys });
+
+    const web_pad_body = @embedFile("web/pad.js");
+
+    const wf = b.addWriteFiles();
+    const web_pad = wf.add("pad.js", b.fmt("{s}{s}", .{
+        web_pad_header,
+        web_pad_body,
+    }));
+
+    const install_web_pad = b.addInstallFile(web_pad, "www/pad.js");
+
+    install_web_pad.step.dependOn(&install_web_files.step);
+
     web_step.dependOn(&install_wasm.step);
-    web_step.dependOn(&install_web_files.step);
+    web_step.dependOn(&install_web_pad.step);
 
     const test_step = b.step("test", "Run tests");
     test_step.dependOn(&run_sable_mod_tests.step);
@@ -85,10 +105,12 @@ fn build_exe(
         .root_module = module,
     });
 
-    exe.lto = .full;
-    exe.link_gc_sections = true;
-    exe.link_function_sections = true;
-    exe.link_data_sections = true;
+    if (optimize != .debug) {
+        exe.lto = .full;
+        exe.link_gc_sections = true;
+        exe.link_function_sections = true;
+        exe.link_data_sections = true;
+    }
 
     b.installArtifact(exe);
 
@@ -105,4 +127,5 @@ fn build_exe(
 }
 
 const std = @import("std");
+const glyphs = @import("sable/glyphs.zig");
 const manifest = @import("build.zig.zon");

@@ -6,7 +6,9 @@ pub const Slice = List.Slice;
 pub const Index = u32;
 
 pub const Kind = enum(u8) {
-    builtin,
+    prim = 0,
+    mod = glyphs.uprims.len,
+    builtin = glyphs.uprims.len + glyphs.umods.len,
     symbol,
     byte,
     char,
@@ -25,8 +27,6 @@ pub const Kind = enum(u8) {
     guard,
     semicolon,
     strand,
-
-    // stack
     id,
     dup,
     pop,
@@ -34,54 +34,22 @@ pub const Kind = enum(u8) {
     over,
     rot,
 
-    // monad
-    iota,
-    shape,
-    length,
-    order_up,
-    order_down,
-    not,
-
-    // dyad
-    peek,
-    index_of,
-    take,
-    drop,
-    reshape,
-    replicate,
-    partition,
-    join,
-    member,
-
-    eq,
-    neq,
-    lt,
-    lt_eq,
-    gt,
-    gt_eq,
-    b_and,
-    b_or,
-
-    add,
-    sub,
-    mul,
-    div,
-    pow,
-    mod,
-    min,
-    max,
-
-    // modifiers
-    fold,
-    each,
-    cells,
-    scan,
-
     comment_line,
     newline,
-
     eof,
     unknown,
+
+    _,
+
+    pub fn is_prim(k: Kind) bool {
+        const i: u8 = @backingInt(k);
+        return i < glyphs.uprims.len;
+    }
+
+    pub fn is_mod(k: Kind) bool {
+        const i: u8 = @backingInt(k);
+        return i >= glyphs.uprims.len and i < glyphs.uprims.len + glyphs.umods.len;
+    }
 };
 
 const log = std.log.scoped(.lexer);
@@ -206,32 +174,6 @@ pub const Lexer = struct {
                 ';', '⋄' => t.kind = lex.atom(.semicolon),
                 '?', '⊢' => t.kind = lex.atom(.guard),
                 'λ' => t.kind = lex.atom(.lambda),
-                '∅' => t.kind = lex.atom(.none),
-                '∘' => t.kind = lex.atom(.id),
-                '.' => t.kind = lex.atom(.dup),
-                ',' => t.kind = lex.atom(.pop),
-                '~' => t.kind = lex.atom(.swap),
-                '⫦' => t.kind = lex.atom(.over),
-                '⊪' => t.kind = lex.atom(.rot),
-                'ι' => t.kind = lex.atom(.iota),
-                'ρ' => t.kind = lex.atom(.shape),
-                '⧻' => t.kind = lex.atom(.length),
-                '△' => t.kind = lex.atom(.order_up),
-                '▽' => t.kind = lex.atom(.order_down),
-                '□' => t.kind = lex.atom(.peek),
-                '↑' => t.kind = lex.atom(.take),
-                '↓' => t.kind = lex.atom(.drop),
-                'Ρ' => t.kind = lex.atom(.reshape),
-                '/' => t.kind = lex.atom(.replicate),
-                '⊂' => t.kind = lex.atom(.partition),
-                '⌢' => t.kind = lex.atom(.join),
-                '∊' => t.kind = lex.atom(.member),
-                '+' => t.kind = lex.atom(.add),
-                '-' => t.kind = lex.atom(.sub),
-                '×' => t.kind = lex.atom(.mul),
-                '÷' => t.kind = lex.atom(.div),
-                '*' => t.kind = lex.atom(.pow),
-                '|' => t.kind = lex.atom(.mod),
                 '←' => t.kind = lex.atom(.left_arrow),
                 '[' => t.kind = lex.atom(.array_open),
                 ']' => t.kind = lex.atom(.array_close),
@@ -240,22 +182,26 @@ pub const Lexer = struct {
                 '(' => t.kind = lex.atom(.paren_open),
                 ')' => t.kind = lex.atom(.paren_close),
                 '‿' => t.kind = lex.atom(.strand),
-                '¬' => t.kind = lex.atom(.not),
-                '=' => t.kind = lex.atom(.eq),
-                '≠' => t.kind = lex.atom(.neq),
-                '>' => t.kind = lex.atom(.gt),
-                '≥' => t.kind = lex.atom(.gt_eq),
-                '<' => t.kind = lex.atom(.lt),
-                '≤' => t.kind = lex.atom(.lt_eq),
-                '∧' => t.kind = lex.atom(.b_and),
-                '∨' => t.kind = lex.atom(.b_or),
-                '↧' => t.kind = lex.atom(.min),
-                '↥' => t.kind = lex.atom(.max),
-                'ˊ' => t.kind = lex.atom(.fold),
-                '¨' => t.kind = lex.atom(.each),
-                '⍤' => t.kind = lex.atom(.cells),
-                'ˋ' => t.kind = lex.atom(.scan),
-                else => return Error.unexpected_character,
+                '∅' => t.kind = lex.atom(.none),
+                '∘' => t.kind = lex.atom(.id),
+                '.' => t.kind = lex.atom(.dup),
+                ',' => t.kind = lex.atom(.pop),
+                '~' => t.kind = lex.atom(.swap),
+                '⫦' => t.kind = lex.atom(.over),
+                '⊪' => t.kind = lex.atom(.rot),
+                else => |c| {
+                    if (std.mem.findScalar(u32, glyphs.uprims, c)) |i| {
+                        const idx: u8 = @intCast(i);
+                        t.kind = @fromBackingInt(idx);
+                        lex.incr();
+                    } else if (std.mem.findScalar(u32, glyphs.umods, c)) |i| {
+                        const idx: u8 = @intCast(i + glyphs.uprims.len);
+                        t.kind = @fromBackingInt(idx);
+                        lex.incr();
+                    } else {
+                        return Error.unexpected_character;
+                    }
+                },
             },
             .start_backslash => switch (try lex.peek()) {
                 '\n' => {
@@ -499,6 +445,7 @@ test "invalid utf-8" {
 const Token = @This();
 const std = @import("std");
 const sbl = @import("sbl");
+const glyphs = @import("glyphs.zig");
 const utf = std.unicode;
 const primitives = sbl.primitives;
 const SourceFile = sbl.SourceFile;

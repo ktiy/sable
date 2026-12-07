@@ -2,7 +2,7 @@
     .name = .sbl,
     .version = "0.0.1",
     .fingerprint = 0xba392b4d538bef37,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .sdl3 = .{
             .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=v0.2.4#89dc02e78d93f791d547d3afca694cc9ad4a74be",

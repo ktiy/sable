@@ -1,4 +1,4 @@
-pub fn prim1(comptime Op: type) Prim {
+pub fn prim1(comptime Op: type) PrimFn {
     return struct {
         pub fn run(m: MachinePtr) void {
             const x = m.pop();
@@ -8,7 +8,7 @@ pub fn prim1(comptime Op: type) Prim {
     }.run;
 }
 
-pub fn prim2(comptime Op: type) Prim {
+pub fn prim2(comptime Op: type) PrimFn {
     return struct {
         pub fn run(m: MachinePtr) void {
             const x = m.pop();
@@ -19,7 +19,7 @@ pub fn prim2(comptime Op: type) Prim {
     }.run;
 }
 
-pub fn arith1(comptime F: type) Prim {
+pub fn arith1(comptime F: type) PrimFn {
     return prim1(struct {
         pub fn out(comptime k: Cell.Kind) Cell.Kind {
             return k;
@@ -35,7 +35,7 @@ pub fn arith1(comptime F: type) Prim {
     });
 }
 
-pub fn arith(comptime F: type) Prim {
+pub fn arith(comptime F: type) PrimFn {
     return prim2(struct {
         pub fn out(comptime k: Cell.Kind) Cell.Kind {
             return k;
@@ -51,7 +51,7 @@ pub fn arith(comptime F: type) Prim {
     });
 }
 
-pub fn cmp(comptime F: type) Prim {
+pub fn cmp(comptime F: type) PrimFn {
     return prim2(struct {
         pub fn out(comptime _: Cell.Kind) Cell.Kind {
             return .num;
@@ -358,7 +358,7 @@ const std = @import("std");
 const sbl = @import("sbl");
 const Cell = sbl.Cell;
 const MachinePtr = *sbl.Machine;
-const Prim = sbl.primitives.Prim;
+const PrimFn = sbl.primitives.PrimFn;
 const A = sbl.Array;
 const E = error{
     OutOfMemory,

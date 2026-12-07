@@ -152,17 +152,16 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
             bc.*[j] = .{ .jump = @intCast(end - (j + 1)) };
         },
 
+        .id => {},
+        .dup => try w.emit(.dup, n),
+        .swap => try w.emit(.swap, n),
+        .over => try w.emit(.over, n),
+        .rot => try w.emit(.rot, n),
+        .pop => try w.emit(.pop, n),
+
         .primitive => {
             const k = w.kind(w.node(.token, n));
-            switch (k) {
-                .id => {},
-                .dup => try w.emit(.dup, n),
-                .swap => try w.emit(.swap, n),
-                .over => try w.emit(.over, n),
-                .rot => try w.emit(.rot, n),
-                .pop => try w.emit(.pop, n),
-                else => try w.emit(.{ .call_prim = sbl.primitives.run(k) }, n),
-            }
+            try w.emit(.{ .call_prim = sbl.primitives.run(.from(k)) }, n);
         },
 
         .symbol => switch (w.res[n]) {
@@ -196,7 +195,7 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
             std.debug.assert(lam <= std.math.maxInt(u32));
             try w.emit(.{ .call_lam_mod = .{
                 .lam = @intCast(lam),
-                .mod = mod,
+                .mod = .from(mod),
             } }, lhs);
         },
 

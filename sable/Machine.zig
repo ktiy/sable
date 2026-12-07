@@ -308,25 +308,21 @@ pub fn set_args(m: *Machine, av: []const []const u8) !void {
 }
 
 pub fn throw(m: *Machine, e: sbl.RuntimeError.Kind) void {
-    @branchHint(.unlikely);
     m.e = .{ .kind = e };
 }
 
 pub fn push(m: *Machine, x: Cell) void {
-    @branchHint(.likely);
     std.debug.assert(m.dat_p < dat_stack_size);
     m.dat[m.dat_p] = x;
     m.dat_p += 1;
 }
 
 pub fn top(m: *Machine) *Cell {
-    @branchHint(.likely);
     std.debug.assert(m.dat_p > 0);
     return &m.dat[m.dat_p - 1];
 }
 
 pub inline fn pop(m: *Machine) Cell {
-    @branchHint(.likely);
     std.debug.assert(m.dat_p > 0);
     m.dat_p -= 1;
     return m.dat[m.dat_p];

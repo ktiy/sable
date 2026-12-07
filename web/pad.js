@@ -14,9 +14,7 @@ function insert(g) {
   source.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-let glyphs = Array.from("∅∘.,~⫦⊪+-×÷*|↧↥¬=≠>≥<≤∧∨□↓↑Ρ/⊂∊⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←_%⎕");
-let keys   = Array.from("nc   oO  +-  mM  = > <&|pdtS eEjislrR1234_;[¯ @")
-  .map((k,i) => k==' '?null:k=='_'?' ':k);
+let keys = glyph_keys.map((k,i) => k=='‿'?null:k);
 
 const keymap = Object.fromEntries(
   keys
@@ -25,12 +23,14 @@ const keymap = Object.fromEntries(
 );
 
 const prefix = '\\';
+const mods = new Set(["Shift","Control","Alt","Meta","AltGraph","CapsLock"]);
 let pending = false;
 source.addEventListener("keydown", ev => {
   if (pending) {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+    if (mods.has(ev.key)) {
       return;
     }
+
     pending = false;
     source.classList.remove("pending");
     if (ev.key === "Escape") {
@@ -91,11 +91,36 @@ glyphs.forEach((g, i) => {
 
 let hl_wasm = null;
 
+// TODO: holy ew
+function wrap(exports) {
+  return new Proxy({}, {
+    get(_, prop) {
+      const value = exports[prop];
+
+      if (typeof value !== 'function') {
+        return value;
+      }
+
+      return function(...args) {
+        const big_int_args = args.map((arg) =>
+          typeof arg === 'number' ? BigInt(arg) : arg
+        );
+        const res = value.apply(exports, big_int_args);
+        return typeof res == 'bigint' ? Number(res) : res;
+      };
+    },
+  });
+}
+
 fetch("sbl.wasm")
-    .then(r => r.arrayBuffer())
-    .then(b => WebAssembly.instantiate(b, {}))
-    .then(({ instance }) => { hl_wasm = instance.exports; refresh(); })
-    .catch(() => {});
+  .then(r => r.arrayBuffer())
+  .then(b => WebAssembly.instantiate(b, {}))
+  .then(({ instance }) => {
+    hl_wasm = wrap(instance.exports);
+    refresh();
+  })
+  .catch(() => {});
+
 
 function highlight(text) {
   const bytes = new TextEncoder().encode(text);
@@ -169,6 +194,7 @@ async function run() {
 
   run_button.disabled = false;
 }
+
 
 run_button.onclick = run;
 run_button.disabled = false;

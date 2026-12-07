@@ -47,6 +47,12 @@ pub const Node = struct {
         none,
         primitive,
         modifier,
+        id,
+        dup,
+        pop,
+        swap,
+        over,
+        rot,
 
         // lhs: symbol, rhs: node
         assign,
@@ -217,7 +223,7 @@ const Parser = struct {
         const first_tok = p.pos;
         const first = (try p.parse_operand()) orelse return null;
 
-        if (prim.is_mod(p.kind())) {
+        if (p.kind().is_mod()) {
             const mod_tok = p.incr();
             const mod_idx = try p.push(.init(.modifier, mod_tok));
             const first_idx = try p.push(first);
@@ -316,7 +322,7 @@ const Parser = struct {
             .string => .init(.string, p.incr()),
             .string_line => p.parse_multiline(),
             .none => .init(.none, p.incr()),
-            else => if (prim.is_prim(k))
+            else => if (k.is_prim())
                 .init(.primitive, p.incr())
             else
                 null,
@@ -423,6 +429,12 @@ const report = struct {
             .char,
             .string,
             .none,
+            .id,
+            .dup,
+            .pop,
+            .swap,
+            .over,
+            .rot,
             .primitive,
             .modifier,
             => {

@@ -1,7 +1,67 @@
-pub const Prim = fn (m: *sbl.Machine) void;
-pub const Mod = fn (m: *sbl.Machine, f: usize) void;
+pub const PrimFn = fn (m: *sbl.Machine) void;
+pub const ModFn = fn (m: *sbl.Machine, f: usize) void;
 
-pub fn run(t: Token.Kind) *const Prim {
+pub const Prim = enum(u8) {
+    //monad
+    iota = 0,
+    shape,
+    length,
+    order_up,
+    order_down,
+    not,
+    //dyad
+    peek,
+    index_of,
+    take,
+    drop,
+    reshape,
+    replicate,
+    partition,
+    join,
+    member,
+    //dyad logic
+    eq,
+    neq,
+    lt,
+    lt_eq,
+    gt,
+    gt_eq,
+    b_and,
+    b_or,
+    //dyad arith
+    add,
+    sub,
+    mul,
+    div,
+    pow,
+    mod,
+    min,
+    max,
+
+    pub fn from(k: Token.Kind) Prim {
+        const i: u8 = @backingInt(k);
+        return @fromBackingInt(@intCast(i));
+    }
+};
+
+pub const Mod = enum(u8) {
+    fold,
+    each,
+    cells,
+    scan,
+
+    pub fn from(k: Token.Kind) Mod {
+        const i: u8 = @backingInt(k);
+        return @fromBackingInt(@intCast(i + glyphs.uprims.len));
+    }
+};
+
+comptime {
+    std.debug.assert(glyphs.uprims.len == @typeInfo(Prim).@"enum".field_names.len);
+    std.debug.assert(glyphs.umods.len == @typeInfo(Mod).@"enum".field_names.len);
+}
+
+pub fn run(t: Prim) *const PrimFn {
     const arith = @import("prim/arith.zig");
     const boolean = @import("prim/bool.zig");
     const sort = @import("prim/sort.zig");
@@ -42,14 +102,8 @@ pub fn run(t: Token.Kind) *const Prim {
     };
 }
 
-pub fn stack_effect(t: Token.Kind) ?StackEffect {
+pub fn stack_effect(t: Prim) StackEffect {
     return switch (t) {
-        .id => StackEffect.init(1, 1),
-        .dup => StackEffect.init(1, 2),
-        .pop => StackEffect.init(1, 0),
-        .swap => StackEffect.init(2, 2),
-        .over => StackEffect.init(2, 3),
-        .rot => StackEffect.init(3, 3),
         .iota,
         .shape,
         .length,
@@ -58,6 +112,7 @@ pub fn stack_effect(t: Token.Kind) ?StackEffect {
         .not,
         => StackEffect.monad,
         .peek,
+        .index_of,
         .take,
         .drop,
         .reshape,
@@ -82,35 +137,20 @@ pub fn stack_effect(t: Token.Kind) ?StackEffect {
         .min,
         .max,
         => StackEffect.dyad,
-        else => null,
     };
 }
 
-pub fn mod(t: Token.Kind) *const Mod {
+pub fn mod(t: Mod) *const ModFn {
     return switch (t) {
         .fold => @import("mod/fold.zig").run,
         .each => @import("mod/each.zig").run,
         .cells => @import("mod/cells.zig").run,
         .scan => @import("mod/scan.zig").run,
-        else => unreachable,
     };
-}
-
-pub fn is_prim(k: Token.Kind) bool {
-    const i: u8 = @backingInt(Token.Kind.id);
-    const j: u8 = @backingInt(Token.Kind.max);
-    const x: u8 = @backingInt(k);
-    return x >= i and x <= j;
-}
-
-pub fn is_mod(k: Token.Kind) bool {
-    const i: u8 = @backingInt(Token.Kind.fold);
-    const j: u8 = @backingInt(Token.Kind.scan);
-    const x: u8 = @backingInt(k);
-    return x >= i and x <= j;
 }
 
 const std = @import("std");
 const sbl = @import("sbl");
+const glyphs = @import("glyphs.zig");
 const Token = sbl.Token;
 const StackEffect = sbl.bc.StackEffect;

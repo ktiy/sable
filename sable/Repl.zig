@@ -11,75 +11,11 @@ cv: sbl.Compiler.Env = .empty,
 
 const prefix = "sbl0.0$ ";
 
-const help_index =
-    \\?  help
-    \\?k keymap
-    \\?p primitives
-;
-
-const help_keymap =
-    \\  ‿ `strand'
-    \\[ ← `assign'
-    \\f λ `function'
-    \\i ι `iota'
-    \\l ⧻ `length'
-    \\m ↧ `min'
-    \\M ↥ `max'
-    \\n ∅ `none'
-    \\o ⫦ `over'
-    \\O ⊪ `rotate'
-    \\p □ `peek'
-    \\r △ `order up'
-    \\R ▽ `order down'
-    \\s ρ `shape'
-    \\S Ρ `reshape'
-    \\+ × `mul'
-    \\- ÷ `div'
-    \\= ≠ `not eq'
-    \\< ≤ `lt or eq'
-    \\> ≥ `gt or eq'
-    \\1 ´ `fold'
-    \\2 ¨ `each'
-;
-
-const help_primitives =
-    \\nyi
-;
-
 pub fn keymap(c: u8) ?u21 {
-    return switch (c) {
-        // syntax
-        'f' => 'λ',
-        '[' => '←',
-        ' ' => '‿',
-        '_' => '¯',
-        // primitives
-        'i' => 'ι',
-        'l' => '⧻',
-        'm' => '↧',
-        'M' => '↥',
-        'n' => '∅',
-        'c' => '∘',
-        'o' => '⫦',
-        'O' => '⊪',
-        'p' => '□',
-        'r' => '△',
-        'R' => '▽',
-        'E' => '∊',
-        's' => 'ρ',
-        'S' => 'Ρ',
-        '+' => '×',
-        '-' => '÷',
-        '=' => '≠',
-        '<' => '≤',
-        '>' => '≥',
-        '&' => '∧',
-        '|' => '∨',
-        // modifiers
-        '/' => '´',
-        '2' => '¨',
-        else => null,
-    };
+    if (std.mem.findScalar(u32, glyphs.ukeys, c)) |i| {
+        return @intCast(glyphs.uglyphs[i]);
+    }
+    return null;
 }
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io) !Repl {
@@ -116,25 +52,10 @@ pub fn run(self: *Repl) !void {
             error.Interrupted => break,
             else => return e,
         };
-        if (line.len > 0 and line[0] == '?') {
-            self.help(line);
-            continue;
-        }
 
         try self.eval(line);
         self.r.write_bytes("\r\n");
     }
-}
-
-fn help(self: *Repl, str: []const u8) void {
-    if (str.len <= 1) {
-        self.r.write_bytes(help_index);
-    } else switch (str[1]) {
-        'k' => self.r.write_bytes(help_keymap),
-        'p' => self.r.write_bytes(help_primitives),
-        else => self.r.write_bytes(help_index),
-    }
-    self.r.write_bytes("\r\n\r\n");
 }
 
 fn eval(o: *Repl, str: [:0]const u8) !void {
@@ -238,4 +159,5 @@ const Repl = @This();
 
 const std = @import("std");
 const sbl = @import("sbl");
+const glyphs = @import("glyphs.zig");
 const Readline = sbl.Readline;

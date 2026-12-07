@@ -110,6 +110,12 @@ fn resolve(x: *Self, idx: Node.Index) E!StackEffect {
         .string_multiline,
         .none,
         => StackEffect.nilad,
+        .id => StackEffect.init(1, 1),
+        .dup => StackEffect.init(1, 2),
+        .pop => StackEffect.init(1, 0),
+        .swap => StackEffect.init(2, 2),
+        .over => StackEffect.init(2, 3),
+        .rot => StackEffect.init(3, 3),
         .primitive => try x.primitive(node),
         .builtin => try x.builtin(node),
         .symbol => try x.use_symbol(idx, node),
@@ -153,10 +159,7 @@ fn compose(x: *Self, start: u32, end: u32) E!StackEffect {
 
 fn primitive(x: *Self, node: Node) E!StackEffect {
     const kind = x.ts.items(.kind)[node.token];
-    return primitive_effect(kind) orelse blk: {
-        try x.err(.nyi, node.token);
-        break :blk StackEffect.nilad;
-    };
+    return primitive_effect(.from(kind));
 }
 
 fn use_symbol(x: *Self, idx: Node.Index, node: Node) E!StackEffect {
@@ -200,8 +203,10 @@ fn assign(x: *Self, idx: Node.Index, node: Node) E!StackEffect {
 fn modify(x: *Self, node: Node) E!StackEffect {
     const operand = try x.resolve(node.lhs);
     const mod_tok = x.ast.tree.items(.token)[node.rhs];
+    const mod_tok_kind = x.ts.items(.kind)[mod_tok];
+    const mod = Mod.from(mod_tok_kind);
 
-    switch (x.ts.items(.kind)[mod_tok]) {
+    switch (mod) {
         .fold => { // : dyad -> monad
             if (operand.in != 2 or operand.out != 1) {
                 try x.err(.bad_modifier_operand, mod_tok);
@@ -229,10 +234,6 @@ fn modify(x: *Self, node: Node) E!StackEffect {
                 try x.err(.bad_modifier_operand, mod_tok);
             }
             return StackEffect.monad;
-        },
-        else => {
-            try x.err(.nyi, mod_tok);
-            return operand;
         },
     }
 }
@@ -374,6 +375,8 @@ test "guard" {
 const Analysis = @This();
 const std = @import("std");
 const sbl = @import("sbl");
+const Prim = sbl.primitives.Prim;
+const Mod = sbl.primitives.Mod;
 const CompileError = sbl.CompileError;
 const Node = Syntax.Node;
 const Syntax = sbl.Syntax;
