@@ -1,8 +1,16 @@
 pub fn run(m: *sbl.Machine, f: usize) void {
+    run_g(m, f);
+}
+
+pub fn run_p(m: *sbl.Machine, p: sbl.primitives.Prim) void {
+    run_g(m, sbl.primitives.run(p));
+}
+
+fn run_g(m: *sbl.Machine, f: anytype) void {
     const x = m.pop();
     if (x.atom()) {
         m.push(x);
-        _ = m.call(f);
+        _ = m.invoke(f);
         return;
     }
 
@@ -22,7 +30,7 @@ pub fn run(m: *sbl.Machine, f: usize) void {
 
 fn each(
     m: *sbl.Machine,
-    f: usize,
+    f: anytype,
     arr: sbl.Array,
     comptime k: sbl.Array.Kind,
 ) void {
@@ -30,13 +38,13 @@ fn each(
 
     const p = m.dat_p;
     m.push(elem(k, src[0]));
-    if (!m.call(f)) return;
+    if (!m.invoke(f)) return;
 
     // nilad
     if (p == m.dat_p) {
         for (src[1..]) |v| {
             m.push(elem(k, v));
-            if (!m.call(f)) return;
+            if (!m.invoke(f)) return;
         }
         return;
     }
@@ -51,7 +59,7 @@ fn each(
 
     for (src[1..], 1..) |v, i| {
         m.push(elem(k, v));
-        if (!m.call(f)) return out.abort(m.gpa, i);
+        if (!m.invoke(f)) return out.abort(m.gpa, i);
         if (!out.put(m.gpa, i, m.pop())) {
             out.abort(m.gpa, i);
             return m.throw(.oom);

@@ -134,7 +134,15 @@ pub fn exec(m: *Machine, base: usize) bool {
         },
         .call_prim => |prim| {
             m.ip = ip + 1;
-            prim(m);
+            sbl.primitives.run(prim)(m);
+            if (m.e.kind != .none) return false;
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .call_prim_mod => |x| {
+            m.ip = ip + 1;
+            const mod = sbl.primitives.mod_prim(x.mod);
+            mod(m, x.prim);
             if (m.e.kind != .none) return false;
             ip += 1;
             continue :loop bc[ip];
@@ -326,6 +334,12 @@ pub inline fn pop(m: *Machine) Cell {
     std.debug.assert(m.dat_p > 0);
     m.dat_p -= 1;
     return m.dat[m.dat_p];
+}
+
+pub inline fn invoke(m: *sbl.Machine, f: anytype) bool {
+    if (comptime @TypeOf(f) == usize) return m.call(f);
+    f(m);
+    return m.e.kind == .none;
 }
 
 const Machine = @This();

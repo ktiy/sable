@@ -1,4 +1,12 @@
 pub fn run(m: *sbl.Machine, f: usize) void {
+    run_g(m, f);
+}
+
+pub fn run_p(m: *sbl.Machine, p: sbl.primitives.Prim) void {
+    run_g(m, sbl.primitives.run(p));
+}
+
+fn run_g(m: *sbl.Machine, f: anytype) void {
     const x = m.pop();
     if (x.atom()) return m.push(x);
 
@@ -20,7 +28,7 @@ pub fn run(m: *sbl.Machine, f: usize) void {
     for (xs[1..], 1..) |*o, i| {
         const elem = arr.get(i);
         m.push(elem.dupe());
-        if (!m.call(f)) return;
+        if (!m.invoke(f)) return;
 
         const acc = m.top().*;
         o.* = acc.dupe();

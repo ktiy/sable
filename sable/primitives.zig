@@ -1,5 +1,6 @@
 pub const PrimFn = fn (m: *sbl.Machine) void;
 pub const ModFn = fn (m: *sbl.Machine, f: usize) void;
+pub const ModPrimFn = fn (m: *sbl.Machine, p: Prim) void;
 
 pub const Prim = enum(u8) {
     //monad
@@ -149,6 +150,15 @@ pub fn mod(t: Mod) *const ModFn {
         .each => @import("mod/each.zig").run,
         .cells => @import("mod/cells.zig").run,
         .scan => @import("mod/scan.zig").run,
+    };
+}
+
+pub fn mod_prim(t: Mod) *const ModPrimFn {
+    return switch (t) {
+        .fold => @import("mod/fold.zig").run_p,
+        .each => @import("mod/each.zig").run_p,
+        .cells => @import("mod/cells.zig").run_p,
+        .scan => @import("mod/scan.zig").run_p,
     };
 }
 

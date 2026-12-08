@@ -161,7 +161,7 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
 
         .primitive => {
             const k = w.kind(w.node(.token, n));
-            try w.emit(.{ .call_prim = sbl.primitives.run(.from(k)) }, n);
+            try w.emit(.{ .call_prim = .from(k) }, n);
         },
 
         .symbol => switch (w.res[n]) {
@@ -187,10 +187,21 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
             const lhs = w.node(.lhs, n);
             const rhs = w.node(.rhs, n);
 
-            // TODO: inlining primitives etc
-            const lam = try w.lambda(lhs);
+            const lhs_k = w.ast.tree.items(.kind)[lhs];
             const mod_idx = w.node(.token, rhs);
             const mod = w.ts.items(.kind)[mod_idx];
+
+            if (lhs_k == .primitive) {
+                const prim_idx = w.node(.token, lhs);
+                const prim = w.ts.items(.kind)[prim_idx];
+                try w.emit(.{ .call_prim_mod = .{
+                    .prim = .from(prim),
+                    .mod = .from(mod),
+                } }, lhs);
+                return;
+            }
+
+            const lam = try w.lambda(lhs);
 
             std.debug.assert(lam <= std.math.maxInt(u32));
             try w.emit(.{ .call_lam_mod = .{

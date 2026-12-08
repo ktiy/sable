@@ -1,8 +1,16 @@
 pub fn run(m: *sbl.Machine, f: usize) void {
+    run_g(m, f);
+}
+
+pub fn run_p(m: *sbl.Machine, f: sbl.primitives.Prim) void {
+    run_g(m, sbl.primitives.run(f));
+}
+
+fn run_g(m: *sbl.Machine, f: anytype) void {
     const x = m.pop();
     if (x.atom()) {
         m.push(x);
-        _ = m.call(f);
+        _ = m.invoke(f);
         return;
     }
 
@@ -18,7 +26,7 @@ pub fn run(m: *sbl.Machine, f: usize) void {
 
 const E = error{ Throw, Shape, OutOfMemory };
 
-fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
+fn run_e(m: *sbl.Machine, f: anytype, arr: sbl.Array) E!void {
     const gpa = m.gpa;
     const sh = arr.shape();
     const any = arr.any_slice();
@@ -59,7 +67,7 @@ fn run_e(m: *sbl.Machine, f: usize, arr: sbl.Array) E!void {
 
         const p = m.dat_p;
         m.push(cell);
-        if (!m.call(f)) return error.Throw;
+        if (!m.invoke(f)) return error.Throw;
 
         if (row) |r| {
             if (r.arr.refc() != 1) {
