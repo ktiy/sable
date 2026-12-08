@@ -322,6 +322,12 @@ const Parser = struct {
             .string => .init(.string, p.incr()),
             .string_line => p.parse_multiline(),
             .none => .init(.none, p.incr()),
+            .id => .init(.id, p.incr()),
+            .dup => .init(.dup, p.incr()),
+            .pop => .init(.pop, p.incr()),
+            .swap => .init(.swap, p.incr()),
+            .over => .init(.over, p.incr()),
+            .rot => .init(.rot, p.incr()),
             else => if (k.is_prim())
                 .init(.primitive, p.incr())
             else

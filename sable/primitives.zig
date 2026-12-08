@@ -9,25 +9,28 @@ pub const Prim = enum(u8) {
     order_up,
     order_down,
     not,
+
     //dyad
     peek,
     index_of,
-    take,
     drop,
+    take,
     reshape,
     replicate,
     partition,
     join,
     member,
+
     //dyad logic
     eq,
     neq,
-    lt,
-    lt_eq,
     gt,
     gt_eq,
+    lt,
+    lt_eq,
     b_and,
     b_or,
+
     //dyad arith
     add,
     sub,
@@ -52,7 +55,7 @@ pub const Mod = enum(u8) {
 
     pub fn from(k: Token.Kind) Mod {
         const i: u8 = @backingInt(k);
-        return @fromBackingInt(@intCast(i + glyphs.uprims.len));
+        return @fromBackingInt(@intCast(i - glyphs.uprims.len));
     }
 };
 

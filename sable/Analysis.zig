@@ -202,7 +202,7 @@ fn assign(x: *Self, idx: Node.Index, node: Node) E!StackEffect {
 /// lhs: function node, rhs: modifier node
 fn modify(x: *Self, node: Node) E!StackEffect {
     const operand = try x.resolve(node.lhs);
-    const mod_tok = x.ast.tree.items(.token)[node.rhs];
+    const mod_tok = node.token;
     const mod_tok_kind = x.ts.items(.kind)[mod_tok];
     const mod = Mod.from(mod_tok_kind);
 
