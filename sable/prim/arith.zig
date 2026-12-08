@@ -9,6 +9,17 @@ pub const mod = prim(Mod);
 pub const min = prim(Min);
 pub const max = prim(Max);
 
+pub fn Op(comptime p: sbl.primitives.Prim) type {
+    return switch (p) {
+        .add => Add,
+        .sub => Sub,
+        .mul => Mul,
+        .min => Min,
+        .max => Max,
+        else => unreachable,
+    };
+}
+
 // zig fmt: off
 const N=f64; const B=u8; const C=u32;
 const Add = struct {
@@ -55,7 +66,7 @@ const Max = struct {
 const std = @import("std");
 const sbl = @import("sbl");
 const M = *sbl.Machine;
-const P = sbl.primitives.Prim;
+const P = sbl.primitives.PrimFn;
 const T = sbl.Cell;
 const A = sbl.Array;
 const E = error{
