@@ -30,25 +30,26 @@ pub fn re(m: *sbl.Machine) void {
     const a = m.pop();
 
     defer x.release(m.gpa);
-    if (a.empty()) return m.push(a);
+    if (a.empty()) {
+        return m.push(a);
+    }
 
     defer a.release(m.gpa);
-    if (x.empty()) return m.throw(.rank);
+    if (x.empty()) {
+        return m.throw(.rank);
+    }
 
     if (x.atom()) {
-        const u = x.coerce(.char);
-        var arr = sbl.Array.init(m.gpa, &.{u}, .any) catch return m.throw(.oom);
-
-        for (arr.items(.any)[0..u], 0..) |*elem, i|
-            elem.* = get_wrap(a, i);
-
-        m.push(.array(arr.freeze()));
-        return;
+        const n: sbl.Array.Dim = x.coerce(.char);
+        const arr = reshape(m.gpa, a, &.{n}) catch return m.throw(.oom);
+        return m.push(.array(arr));
     }
 
     const xs = x.into(.array);
     const ra = xs.header.rank;
-    if (ra != 1) return m.throw(.rank);
+    if (ra != 1) {
+        return m.throw(.rank);
+    }
 
     const sh_len = xs.header.len;
     var sh_stack: [16]sbl.Array.Dim = undefined;
@@ -97,44 +98,40 @@ fn reshape(
     a: sbl.Cell,
     sh: []const sbl.Array.Dim,
 ) !sbl.Array {
-    if (a.atom()) return fill_atom(gpa, a, sh);
+    if (a.atom()) {
+        return fill_atom(gpa, a, sh);
+    }
 
     const aa = a.into(.array);
     const src_len = aa.sz();
-    const k = aa.ty();
+    const kind = aa.ty();
 
-    var mut = try sbl.Array.init(gpa, sh, k);
-    switch (k) {
-        .num => {
-            const src = aa.num_slice();
-            const dst = mut.items(.num);
-            for (dst, 0..) |*elem, i| {
-                elem.* = src[i % src_len];
-            }
-        },
-        .byte => {
-            const src = aa.byte_slice();
-            const dst = mut.items(.byte);
-            for (dst, 0..) |*elem, i| {
-                elem.* = src[i % src_len];
-            }
-        },
-        .char => {
-            const src = aa.char_slice();
-            const dst = mut.items(.char);
-            for (dst, 0..) |*elem, i| {
-                elem.* = src[i % src_len];
-            }
-        },
+    var mut = try sbl.Array.init(gpa, sh, kind);
+    switch (kind) {
         .any => {
+            var i: usize = 0;
             const dst = mut.items(.any);
-            for (dst, 0..) |*elem, i| {
-                elem.* = aa.get_own(i % src_len);
+            for (dst) |*elem| {
+                elem.* = aa.get_own(i);
+                i += 1;
+                if (i == src_len) i = 0;
             }
         },
+        inline else => |k| fill(k.Type(), mut.items(k), aa.items(k)),
     }
 
     return mut.freeze();
+}
+
+fn fill(comptime T: type, noalias dst: []T, noalias src: []const T) void {
+    const n = @min(src.len, dst.len);
+    @memcpy(dst[0..n], src[0..n]);
+    var cnt = n;
+    while (cnt < dst.len) {
+        const j = @min(cnt, dst.len - cnt);
+        @memcpy(dst[cnt..][0..j], dst[0..j]);
+        cnt += j;
+    }
 }
 
 fn fill_atom(
