@@ -92,6 +92,7 @@ fn build_exe(
         .root_source_file = b.path(src),
         .target = target,
         .optimize = optimize,
+        .single_threaded = true,
         .imports = imports,
         .strip = optimize == .small,
         .unwind_tables = if (optimize == .small) .none else null,

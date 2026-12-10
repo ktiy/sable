@@ -53,7 +53,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     const gpa = if (builtin.optimize == .debug)
         dgpa_instance.allocator()
     else
-        std.heap.smp_allocator;
+        std.heap.brk_allocator;
 
     defer if (builtin.optimize == .debug) {
         const leaks: usize = dgpa_instance.detectLeaks();
