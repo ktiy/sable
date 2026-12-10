@@ -23,13 +23,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io) !Repl {
         .gpa = gpa,
         .r = Readline{},
         .st = try sbl.SymTable.init(gpa),
-        .m = sbl.Machine.init(gpa, io, .{
-            .bc = &.{},
-            .loc = &.{},
-            .lambdas = &.{},
-            .arrays = &.{},
-            .errors = &.{},
-        }),
+        .m = sbl.Machine.init(gpa, io, .empty),
     };
 }
 

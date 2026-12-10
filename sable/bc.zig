@@ -5,6 +5,14 @@ pub const Program = struct {
     lambdas: []const usize = undefined,
     errors: []const CompileError,
 
+    pub const empty: Program = .{
+        .bc = &.{},
+        .loc = &.{},
+        .arrays = &.{},
+        .lambdas = &.{},
+        .errors = &.{},
+    };
+
     pub fn deinit(self: *Program, gpa: std.mem.Allocator) void {
         if (self.errors.len > 0) {
             gpa.free(self.errors);

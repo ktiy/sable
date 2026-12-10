@@ -6,8 +6,9 @@ pub const Slice = List.Slice;
 pub const Index = u32;
 
 pub const Kind = enum(u8) {
-    prim = 0,
-    mod = glyphs.uprims.len,
+    prim_0 = 0,
+    mod_0 = glyphs.uprims.len,
+
     builtin = glyphs.uprims.len + glyphs.umods.len,
     symbol,
     byte,
@@ -40,6 +41,18 @@ pub const Kind = enum(u8) {
     unknown,
 
     _,
+
+    pub fn prim(k: sbl.primitives.Prim) Kind {
+        const i: u8 = @backingInt(Kind.prim_0);
+        const j: u8 = @backingInt(k);
+        return @fromBackingInt(@intCast(i + j));
+    }
+
+    pub fn mod(k: sbl.primitives.Mod) Kind {
+        const i: u8 = @backingInt(Kind.mod_0);
+        const j: u8 = @backingInt(k);
+        return @fromBackingInt(@intCast(i + j));
+    }
 
     pub fn is_prim(k: Kind) bool {
         const i: u8 = @backingInt(k);
@@ -379,7 +392,7 @@ test "lexer" {
     const gpa = std.testing.allocator;
 
     const src =
-        \\1‿2ι3+ %comment
+        \\1‿2ι+ˊ %comment
         \\[3](1(2))0-
         \\"hello\n"
     ;
@@ -388,9 +401,9 @@ test "lexer" {
         .real,
         .strand,
         .real,
-        .iota,
-        .real,
-        .add,
+        .prim(.iota),
+        .prim(.add),
+        .mod(.fold),
         .comment_line,
         .array_open,
         .real,
@@ -402,7 +415,7 @@ test "lexer" {
         .paren_close,
         .paren_close,
         .real,
-        .sub,
+        .prim(.sub),
         .newline,
         .string,
         .eof,
