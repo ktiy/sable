@@ -66,7 +66,7 @@ pub const Mutable = struct {
             .num => .num,
             .byte => .byte,
             .char => .char,
-            else => .any,
+            else => return self,
         };
 
         const out = try Array.init(gpa, self.shape(), out_k);
@@ -80,7 +80,7 @@ pub const Mutable = struct {
             .char => for (out.items(.char), cells) |*elem, x| {
                 elem.* = x.into(.char);
             },
-            else => return self,
+            else => unreachable,
         }
 
         self.arr.free_buf(gpa);
@@ -151,10 +151,7 @@ pub fn init(
 
     const ptr: Array = .{ .header = h };
     const mut: Array.Mutable = .{ .arr = ptr };
-    //switch (kind) {
-    //    .any => @memset(mut.items(.any), .num(0)),
-    //    inline .num, .byte, .char => |k| @memset(mut.items(k), 0),
-    //}
+    if (kind == .any) @memset(mut.items(.any), .num(0));
 
     return mut;
 }

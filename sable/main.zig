@@ -229,4 +229,5 @@ fn eq(a: []const u8, b: []const u8) bool {
 
 test {
     std.testing.refAllDecls(@This());
+    _ = @import("test_refc.zig");
 }

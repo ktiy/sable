@@ -18,7 +18,7 @@ pub const Program = struct {
             gpa.free(self.errors);
             return;
         }
-        for (self.arrays) |a| a.free_buf(gpa);
+        for (self.arrays) |a| a.release(gpa);
         gpa.free(self.bc);
         gpa.free(self.loc);
         gpa.free(self.arrays);
