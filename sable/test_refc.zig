@@ -56,5 +56,9 @@ test "nested arrays released" {
     try expect_out("1‿2‿3 ι¨", "[[0] [0 1] [0 1 2]]\n");
 }
 
+test "scan over arrays" {
+    try expect_out("(1‿2)‿(3‿4) ⌢ˋ", "[[1 2] [1 2 3 4]]\n");
+}
+
 const std = @import("std");
 const sbl = @import("sbl");

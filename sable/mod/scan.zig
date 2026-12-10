@@ -23,7 +23,7 @@ fn run_g(m: *sbl.Machine, f: anytype) void {
     var xs = res.items(.any);
     const zero = arr.get(0);
     m.push(zero.dupe());
-    xs[0] = zero;
+    xs[0] = zero.dupe();
 
     for (xs[1..], 1..) |*o, i| {
         const elem = arr.get(i);
