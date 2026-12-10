@@ -49,7 +49,20 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    const gpa = std.heap.smp_allocator;
+    var dgpa_instance: std.heap.DebugAllocator(.{}) = .init;
+    const gpa = if (builtin.optimize == .debug)
+        dgpa_instance.allocator()
+    else
+        std.heap.smp_allocator;
+
+    defer if (builtin.optimize == .debug) {
+        const leaks: usize = dgpa_instance.detectLeaks();
+        dgpa_instance.deinitWithoutLeakChecks();
+        if (leaks != 0) {
+            std.log.err("finished with {d} leaks", .{leaks});
+            std.process.exit(1);
+        }
+    };
 
     const args = try init.args.toSlice(arena);
 
@@ -102,6 +115,10 @@ pub fn main(init: std.process.Init.Minimal) !void {
         try stderr.flush();
         std.process.exit(1);
     }
+
+    defer if (file) |src| {
+        gpa.free(src.content);
+    };
 
     if (file) |*src| {
         std.log.debug("reading {s}", .{src.path});
@@ -195,12 +212,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
                 std.log.info("{f}", .{m.pop()});
             }
         }
-
-        std.process.exit(0);
     }
-    defer if (file) |src| {
-        gpa.free(src.content);
-    };
 }
 
 fn report_errors(src: *SourceFile, es: []const CompileError) !void {

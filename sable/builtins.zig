@@ -7,8 +7,8 @@ pub const Builtin = enum {
     frc,
     frb,
     num,
-    debug_array,
     q,
+    refc,
 };
 
 pub const map = std.StaticStringMap(Builtin).initComptime(&.{
@@ -19,9 +19,9 @@ pub const map = std.StaticStringMap(Builtin).initComptime(&.{
     .{ "w", .w },
     .{ "frc", .frc },
     .{ "frb", .frb },
-    .{ "debug_array", .debug_array },
     .{ "num", .num },
     .{ "q", .q },
+    .{ "refc", .refc },
 });
 
 pub fn stack_effect(b: Builtin) Stack_Effect {
@@ -33,9 +33,9 @@ pub fn stack_effect(b: Builtin) Stack_Effect {
         .w => .init(1, 0),
         .frc => .init(1, 1),
         .frb => .init(1, 1),
-        .debug_array => .init(1, 1),
         .num => .init(1, 1),
         .q => .{ .in = 0, .out = 0, .diverge = true },
+        .refc => .init(1, 2),
     };
 }
 
@@ -48,9 +48,9 @@ pub fn run(m: M, b: Builtin) void {
         .w => w(m),
         .frc => if (builtin.os.tag == .freestanding) nyi(m) else frc(m),
         .frb => if (builtin.os.tag == .freestanding) nyi(m) else frb(m),
-        .debug_array => debug_array(m),
         .num => num(m),
         .q => q(m),
+        .refc => refc(m),
     };
 }
 
@@ -144,13 +144,6 @@ fn frb(m: M) void {
     m.push(.array(ret.freeze()));
 }
 
-fn debug_array(m: M) void {
-    const x = m.top().*;
-    if (x.atom()) return m.throw(.type);
-    const arr = x.into(.array);
-    m.print("type: {s}\nrefc: {d}\n", .{ @tagName(arr.ty()), arr.refc() });
-}
-
 fn num(m: M) void {
     const x = m.pop();
     if (x.atom()) return m.throw(.type);
@@ -182,6 +175,14 @@ fn q(m: M) void {
         m.deinit();
         std.process.exit(1);
     }
+}
+
+fn refc(m: M) void {
+    const x = m.top().*;
+    if (x.atom()) return m.push(.num(0));
+
+    const arr = x.into(.array);
+    return m.push(.num(arr.refc()));
 }
 
 fn file_open_path_u32(m: M, path_u32: []const u32) ![]const u8 {
