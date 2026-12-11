@@ -106,7 +106,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         var x = try Repl.init(gpa, io);
         defer x.deinit();
         try x.run();
-        std.process.exit(1);
+        return;
     }
 
     if (file == null and !repl) {
