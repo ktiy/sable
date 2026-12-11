@@ -12,6 +12,7 @@ pub fn parse(gpa: std.mem.Allocator, ts: Token.Slice) !Syntax {
 pub fn deinit(ast: *Syntax, gpa: std.mem.Allocator) void {
     ast.tree.deinit(gpa);
     gpa.free(ast.extra);
+    gpa.free(ast.errors);
     ast.root = 0;
 }
 
