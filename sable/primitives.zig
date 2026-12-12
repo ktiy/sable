@@ -54,6 +54,9 @@ pub const Mod = enum(u8) {
     cells,
     scan,
 
+    _internal,
+    each2,
+
     pub fn from(k: Token.Kind) Mod {
         const i: u8 = @backingInt(k);
         return @fromBackingInt(@intCast(i - glyphs.uprims.len));
@@ -62,7 +65,7 @@ pub const Mod = enum(u8) {
 
 comptime {
     std.debug.assert(glyphs.uprims.len == @typeInfo(Prim).@"enum".field_names.len);
-    std.debug.assert(glyphs.umods.len == @typeInfo(Mod).@"enum".field_names.len);
+    std.debug.assert(glyphs.umods.len == @backingInt(Mod._internal));
 }
 
 pub fn run(t: Prim) *const PrimFn {
@@ -150,6 +153,9 @@ pub fn mod(t: Mod) *const ModFn {
         .each => @import("mod/each.zig").run,
         .cells => @import("mod/cells.zig").run,
         .scan => @import("mod/scan.zig").run,
+
+        ._internal => unreachable,
+        .each2 => @import("mod/each.zig").run2,
     };
 }
 
@@ -159,6 +165,9 @@ pub fn mod_prim(t: Mod) *const ModPrimFn {
         .each => @import("mod/each.zig").run_p,
         .cells => @import("mod/cells.zig").run_p,
         .scan => @import("mod/scan.zig").run_p,
+
+        ._internal => unreachable,
+        .each2 => @import("mod/each.zig").run2_p,
     };
 }
 

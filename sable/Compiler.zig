@@ -187,16 +187,22 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
             const lhs = w.node(.lhs, n);
             const rhs = w.node(.rhs, n);
 
+            const K = sbl.Token.Kind;
             const lhs_k = w.ast.tree.items(.kind)[lhs];
             const mod_idx = w.node(.token, rhs);
-            const mod = w.ts.items(.kind)[mod_idx];
+            const mod_tok = w.ts.items(.kind)[mod_idx];
+            const mod: sbl.primitives.Mod =
+                if (mod_tok == K.mod(.each) and w.sigs[n].in == 2)
+                    .each2
+                else
+                    .from(mod_tok);
 
             if (lhs_k == .primitive) {
                 const prim_idx = w.node(.token, lhs);
                 const prim = w.ts.items(.kind)[prim_idx];
                 try w.emit(.{ .call_prim_mod = .{
                     .prim = .from(prim),
-                    .mod = .from(mod),
+                    .mod = mod,
                 } }, lhs);
                 return;
             }
@@ -206,7 +212,7 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
             std.debug.assert(lam <= std.math.maxInt(u32));
             try w.emit(.{ .call_lam_mod = .{
                 .lam = @intCast(lam),
-                .mod = .from(mod),
+                .mod = mod,
             } }, lhs);
         },
 

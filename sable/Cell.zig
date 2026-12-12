@@ -45,14 +45,24 @@ pub fn empty   (x: Cell) bool { return x.k == .none; }
 pub fn atom    (x: Cell) bool { return x.k != .array; }
 // zig fmt: on
 
-/// result is owned
-pub fn get(x: Cell, i: usize) Cell {
+pub fn get(x: Cell, i: usize) Err.Bounds!Cell {
     if (x.atom()) return x;
+
     const arr = x.into(.array);
+    if (i >= arr.sz()) return error.Bounds;
+
     return arr.get_own(i);
 }
 
-/// result is owned
+pub fn get_unchecked(x: Cell, i: usize) Cell {
+    if (x.atom()) return x;
+
+    const arr = x.into(.array);
+    std.debug.assert(i < arr.sz());
+
+    return arr.get_own(i);
+}
+
 pub fn get_wrap(x: Cell, i: usize) Cell {
     if (x.atom()) return x;
     const arr = x.into(.array);
@@ -248,3 +258,4 @@ const std = @import("std");
 const sbl = @import("sbl");
 const builtin = @import("builtin");
 const Array = sbl.Array;
+const Err = sbl.RuntimeError;

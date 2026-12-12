@@ -305,6 +305,15 @@ pub const Kind = enum(u8) {
         };
     }
 
+    pub fn homo(kind: sbl.Cell.Kind) Kind {
+        return switch (kind) {
+            .num => .num,
+            .byte => .byte,
+            .char => .char,
+            else => unreachable,
+        };
+    }
+
     pub fn array_size(self: Kind, len: usize) usize {
         return switch (self) {
             .any => len * @sizeOf(Cell),

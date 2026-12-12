@@ -1,12 +1,34 @@
+// TODO: use/report on actual source positions
 kind: Kind,
 i: SourceIndex = .none,
+
+pub fn format(self: RuntimeError, w: *std.Io.Writer) !void {
+    try w.print("!{s}", .{@tagName(self.kind)});
+}
+
+pub fn report(self: RuntimeError, w: *std.Io.Writer, buf: []const u8) !void {
+    try w.print("{f}", .{self});
+    _ = buf;
+    try w.writeByte('\n');
+    try w.flush();
+}
 
 pub const SourceIndex = enum(usize) {
     none = std.math.maxInt(usize),
     _,
 };
 
-pub const T = error{Runtime};
+pub const Nyi = error{Nyi};
+pub const Oom = error{OutOfMemory};
+pub const Bounds = error{Bounds};
+pub const Domain = error{Domain};
+pub const Rank = error{Rank};
+pub const Shape = error{Shape};
+pub const Type = error{Type};
+pub const Os = error{Os};
+pub const Unbound = error{Unbound};
+pub const Limit = error{Limit};
+pub const Any = Nyi || Oom || Bounds || Domain || Rank || Shape || Type || Os || Unbound || Limit;
 
 pub const Kind = enum {
     none,
@@ -20,21 +42,24 @@ pub const Kind = enum {
     os,
     unbound,
     limit,
+
+    pub fn from(e: Any) Kind {
+        return switch (e) {
+            Any.Nyi => .nyi,
+            Any.OutOfMemory => .oom,
+            Any.Bounds => .bounds,
+            Any.Domain => .domain,
+            Any.Rank => .rank,
+            Any.Shape => .shape,
+            Any.Type => .type,
+            Any.Os => .os,
+            Any.Unbound => .unbound,
+            Any.Limit => .limit,
+        };
+    }
 };
 
 pub const none = RuntimeError{ .kind = .none };
-
-pub fn format(self: RuntimeError, w: *std.Io.Writer) !void {
-    try w.print("!{s}", .{@tagName(self.kind)});
-}
-
-//TODO
-pub fn report(self: RuntimeError, w: *std.Io.Writer, buf: []const u8) !void {
-    try w.print("{f}", .{self});
-    _ = buf;
-    try w.writeByte('\n');
-    try w.flush();
-}
 
 const RuntimeError = @This();
 const std = @import("std");

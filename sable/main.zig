@@ -2,6 +2,9 @@ const std = @import("std");
 const builtin = @import("builtin");
 const build_options = @import("build_options");
 
+pub const Err = RuntimeError.Any;
+pub const max_script_args = 256;
+
 pub const Analysis = @import("Analysis.zig");
 pub const Array = @import("Array.zig");
 pub const ArrayIterator = @import("ArrayIterator.zig");
@@ -20,8 +23,6 @@ pub const Token = @import("Token.zig");
 pub const bc = @import("bc.zig");
 pub const builtins = @import("builtins.zig");
 pub const primitives = @import("primitives.zig");
-
-pub const max_script_args = 256;
 
 const usage: []const u8 =
     \\usage: sbl [options] [input-file...]

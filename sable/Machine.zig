@@ -222,7 +222,13 @@ pub fn exec(m: *Machine, base: usize) bool {
                 slice[i] = m.pop();
             }
 
-            m.push(.array(arr.freeze()));
+            const ret = arr.downcast(m.gpa) catch {
+                arr.deinit(m.gpa);
+                m.throw(.oom);
+                return m.fail_at(ip);
+            };
+
+            m.push(.array(ret.freeze()));
             ip += 1;
             continue :loop bc[ip];
         },

@@ -211,30 +211,37 @@ fn modify(x: *Self, node: Node) E!StackEffect {
             if (operand.in != 2 or operand.out != 1) {
                 try x.err(.bad_modifier_operand, mod_tok);
             }
-            return StackEffect.monad;
+            return .monad;
         },
-        .each => { // : monad -> monad ; dyad -> dyad (nyi)
+        .each => { // : monad -> monad ; dyad -> dyad
             if (operand.in == 1 and operand.out == 0) {
-                return StackEffect.nilad;
+                return .nilad;
+            }
+            if (operand.in == 2 and operand.out == 1) {
+                return .dyad;
+            }
+            if (operand.in == 2 and operand.out == 0) {
+                return operand;
             }
             if (operand.in == 1 or operand.out == 1) {
-                return StackEffect.monad;
+                return .monad;
             }
             try x.err(.bad_modifier_operand, mod_tok);
-            return StackEffect.monad;
+            return .monad;
         },
         .cells => { // : monad -> monad
             if (operand.in != 1 or operand.out != 1) {
                 try x.err(.bad_modifier_operand, mod_tok);
             }
-            return StackEffect.monad;
+            return .monad;
         },
         .scan => { // : dyad -> monad
             if (operand.in != 2 or operand.out != 1) {
                 try x.err(.bad_modifier_operand, mod_tok);
             }
-            return StackEffect.monad;
+            return .monad;
         },
+        else => unreachable,
     }
 }
 
