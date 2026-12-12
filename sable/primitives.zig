@@ -75,12 +75,12 @@ pub fn run(t: Prim) *const PrimFn {
     const boolean = @import("prim/bool.zig");
     const sort = @import("prim/sort.zig");
     const shape = @import("prim/shape.zig");
-    const nyi = @import("prim/nyi.zig");
     return switch (t) {
         .throw => @import("prim/throw.zig").run,
         .iota => @import("prim/iota.zig").run,
         .length => @import("prim/length.zig").run,
         .peek => @import("prim/peek.zig").run,
+        .index_of => @import("prim/index_of.zig").run,
         .take => @import("prim/take.zig").run,
         .drop => @import("prim/drop.zig").run,
         .shape => shape.run,
@@ -109,7 +109,6 @@ pub fn run(t: Prim) *const PrimFn {
         .lt_eq => boolean.lt_eq,
         .b_and => boolean.b_and,
         .b_or => boolean.b_or,
-        else => nyi.run,
     };
 }
 

@@ -1,25 +1,20 @@
 pub fn run(m: *sbl.Machine) void {
-    const ok = run_e(m);
-    m.push(.num(if (ok) 1 else 0));
-}
-
-fn run_e(m: *sbl.Machine) bool {
     const x = m.pop();
     const a = m.pop();
+    defer x.release(m.gpa);
+    defer a.release(m.gpa);
+    m.push(.num(if (eq(x, a)) 1 else 0));
+}
 
+pub fn eq(x: sbl.Cell, a: sbl.Cell) bool {
     const a_atom = a.atom();
     const x_atom = x.atom();
 
-    if (a_atom and x_atom) {
-        return x.compare(a) == .eq;
-    }
-
+    if (a_atom and x_atom) return x.compare(a) == .eq;
     if (a_atom or x_atom) return false;
 
     const aa = a.into(.array);
     const xa = x.into(.array);
-    defer aa.release(m.gpa);
-    defer xa.release(m.gpa);
 
     if (aa.ra() != xa.ra()) return false;
 
