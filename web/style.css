@@ -47,6 +47,10 @@ pre, .glyphs {
     font-family: "FairfaxHD", monospace;
     font-size: 18px;
 }
+.glyphs {
+    font-size: 22px;
+    word-break: break-all;
+}
 .glyphs a {
     text-decoration: none;
     color: var(--accent);
@@ -54,9 +58,9 @@ pre, .glyphs {
     font-size: 20px;
 }
 .glyphs a:hover {
-    color: var(--pad);
-    background: var(--accent);
+    background: rgba(4, 4, 4, .10);
 }
+.glyphs a span { filter: brightness(.90); }
 .editor {
     position: relative;
 }
@@ -129,7 +133,7 @@ button:hover {
 .sbl_string, .sbl_char { color: var(--sbl-string); }
 .sbl_comment { color: var(--sbl-comment); }
 .sbl_num { color: var(--sbl-num); }
-.sbl_builtin { color: var(--sbl-builtin); font-weight: bold; }
+.sbl_builtin { color: var(--sbl-builtin); }
 .sbl_syntax { color: var(--sbl-syntax); }
 .sbl_stack { color: var(--sbl-stack); }
 .sbl_mod { color: var(--sbl-mod); }
