@@ -12,12 +12,42 @@
   :type 'integer
   :safe #'integerp)
 
+(defconst sable--monads  "!ιρ⧻△▽¬")
+(defconst sable--dyads   "□⍸↓↑Ρ/⊂⌢∊≡=≠>≥<≤∧∨+-×÷*|↧↥")
+(defconst sable--mokeys  "‿islrR‿")
+(defconst sable--dykeys  "pIdtS/ejEx‿=‿>‿<&|‿‿+-‿‿mM")
+(defconst sable--mods    "ˊ¨⍤ˋ")
+(defconst sable--mkeys   "1234")
+(defconst sable--stack   "∅∘.,~⫦⊪")
+(defconst sable--skeys   "nc‿‿‿oO")
+(defconst sable--misc    "‿⋄←¯%⎕")
+(defconst sable--misckeys " ;[_‿@")
 
-(defcustom sable-keymap
-  (cl-mapcar #'cons
-             "ncoO+-mM=><&|pdtSeEjislrR1234 ;[¯@"
-             "∅∘⫦⊪×÷↧↥≠≥≤∧∨□↓↑Ρ⊂∊⌢ιρ⧻△▽ˊ¨⍤ˋ‿⋄←_⎕")
-  "Sable keymap"
+(defconst sable--glyphs
+  (concat sable--stack
+          sable--monads
+          sable--dyads
+          sable--mods
+          sable--misc))
+
+(defconst sable--keys
+  (concat sable--skeys
+          sable--mokeys
+          sable--dykeys
+          sable--mkeys
+          sable--misckeys))
+
+(defun sable--chars (s)
+  (append s nil))
+
+(defun sable--make-keymap ()
+  (cl-loop for k across sable--keys
+           for g across sable--glyphs
+           unless (eq k ?‿)
+           collect (cons k g)))
+
+(defcustom sable-keymap (sable--make-keymap)
+  "Sable backslash keymap"
   :type '(alist :key-type character :value-type character))
 
 (defface sable-stack-prim-face
@@ -61,19 +91,19 @@
   :group 'sable)
 
 (defconst sable--stack-prims
-  (list ?∘ ?. ?, ?~ ?⫦ ?⊪))
+  (cdr (sable--chars sable--stack)))   ; drop ∅, which is a literal
 
 (defconst sable--monadic-prims
-  (list ?ι ?ρ ?⧻ ?△ ?▽ ?↧ ?↥))
+  (sable--chars sable--monads))
 
 (defconst sable--dyadic-prims
-  (list ?□ ?Ρ ?↓ ?↑ ?⊂ ?∊ ?∧ ?∨ ?⌢ ?+ ?- ?× ?÷ ?* ?| ?≠ ?≤ ?≥))
+  (sable--chars sable--dyads))
 
 (defconst sable--modifier-prims
-  (list ?ˊ ?¨ ?⍤ ?ˋ))
+  (sable--chars sable--mods))
 
 (defconst sable--punctuation
-  (list ?\; ?⋄ ?‿ ?← ?λ ?#))
+  (list ?\; ?⋄ ?‿ ?← ?λ ?# ?∅))
 
 (defvar sable--syntax-table
   (let ((st (make-syntax-table)))
@@ -111,6 +141,7 @@
      . 'sable-number-face)
 
     ("λ" . 'sable-lambda-face)
+    ("∅" . 'sable-number-face)
     (,(rx (any "←‿;⋄")) . 'sable-punctuation-face)
 
     (,(regexp-opt-charset sable--stack-prims)   . 'sable-stack-prim-face)
