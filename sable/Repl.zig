@@ -22,11 +22,11 @@ pub fn init(
     gpa: std.mem.Allocator,
     io: std.Io,
     out: *std.Io.Writer,
+    no_color: bool,
 ) !Repl {
     return .{
         .gpa = gpa,
-        // TODO: use no_color from std.init.environ_map
-        .r = .init(gpa, out, true),
+        .r = .init(gpa, out, !no_color),
         .st = try sbl.SymTable.init(gpa),
         .m = sbl.Machine.init(gpa, io, .empty),
     };
