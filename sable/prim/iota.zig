@@ -2,36 +2,32 @@ const std = @import("std");
 const sbl = @import("sbl");
 
 pub fn run(m: *sbl.Machine) void {
-    const c = m.top();
+    const x = m.top();
 
-    switch (c.k) {
-        .num => {
-            const arr = array(m, @intFromFloat(c.x.num), .num) orelse return;
-            _ = m.pop();
+    const n: isize = switch (x.k) {
+        .num => @intFromFloat(x.x.num),
+        .byte => x.x.byte,
+        .char => return m.throw(.type),
+        // TODO: rank > 0
+        .array => return m.throw(.nyi),
+        .none => return,
+    };
+
+    _ = m.pop();
+
+    if (n == 0) {
+        return m.push(.none());
+    }
+
+    switch (x.k) {
+        inline .num, .byte => |k| {
+            const arr = array(m, n, .homo(k)) orelse return;
             for (arr.items(.num), 0..) |*v, i| {
                 v.* = @floatFromInt(i);
             }
             m.push(.array(arr.freeze()));
         },
-        .byte => {
-            const arr = array(m, @intCast(c.x.byte), .byte) orelse return;
-            _ = m.pop();
-            for (arr.items(.byte), 0..) |*v, i| {
-                v.* = @intCast(i);
-            }
-            m.push(.array(arr.freeze()));
-        },
-        .char => {
-            const arr = array(m, @intCast(c.x.char), .char) orelse return;
-            _ = m.pop();
-            for (arr.items(.char), 0..) |*v, i| {
-                if (i >= std.math.maxInt(u32)) unreachable;
-                v.* = @intCast(i);
-            }
-            m.push(.array(arr.freeze()));
-        },
-        .array => m.throw(.nyi),
-        else => m.throw(.type),
+        else => unreachable,
     }
 }
 

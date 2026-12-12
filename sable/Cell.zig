@@ -1,43 +1,11 @@
 k: Kind,
 x: Data,
 
-pub const Kind = enum(u8) {
-    num,
-    byte,
-    char,
-    array,
-    none,
-
-    pub fn atom(k: Kind) bool {
-        return k != .array;
-    }
-
-    pub fn promote(a: Kind, x: Kind) Kind {
-        std.debug.assert(a.atom() and x.atom());
-        if (a == .char or x == .char) return .char;
-        if (a == .num or x == .num) return .num;
-        return .byte;
-    }
-
-    pub const Into = Cell.To;
-};
-
-pub const Data = extern union {
-    num: f64,
-    byte: u8,
-    char: u32,
-    array: *align(8) Array.Header,
-};
-
 pub fn num(x: f64) Cell {
     return .{
         .k = .num,
         .x = .{ .num = x },
     };
-}
-
-pub fn is_num(x: Cell) bool {
-    return x.k == .num;
 }
 
 pub fn byte(x: u8) Cell {
@@ -47,19 +15,11 @@ pub fn byte(x: u8) Cell {
     };
 }
 
-pub fn is_byte(x: Cell) bool {
-    return x.k == .byte;
-}
-
 pub fn char(x: u32) Cell {
     return .{
         .k = .char,
         .x = .{ .char = x },
     };
-}
-
-pub fn is_char(x: Cell) bool {
-    return x.k == .char;
 }
 
 pub fn array(x: Array) Cell {
@@ -69,10 +29,6 @@ pub fn array(x: Array) Cell {
     };
 }
 
-pub inline fn is_array(x: Cell) bool {
-    return x.k == .array;
-}
-
 pub fn none() Cell {
     return .{
         .k = .none,
@@ -80,16 +36,31 @@ pub fn none() Cell {
     };
 }
 
-pub fn empty(x: Cell) bool {
-    return x.k == .none;
+// zig fmt: off
+pub fn is_num  (x: Cell) bool { return x.k == .num; }
+pub fn is_byte (x: Cell) bool { return x.k == .byte; }
+pub fn is_char (x: Cell) bool { return x.k == .char; }
+pub fn is_array(x: Cell) bool { return x.k == .array; }
+pub fn empty   (x: Cell) bool { return x.k == .none; }
+pub fn atom    (x: Cell) bool { return x.k != .array; }
+// zig fmt: on
+
+/// result is owned
+pub fn get(x: Cell, i: usize) Cell {
+    if (x.atom()) return x;
+    const arr = x.into(.array);
+    return arr.get_own(i);
+}
+
+/// result is owned
+pub fn get_wrap(x: Cell, i: usize) Cell {
+    if (x.atom()) return x;
+    const arr = x.into(.array);
+    return arr.get_own(i % arr.header.len);
 }
 
 pub fn promote(a: Cell, x: Cell) Kind {
     return a.k.promote(x.k);
-}
-
-pub fn atom(self: Cell) bool {
-    return self.k.atom();
 }
 
 pub fn To(comptime k: Kind) type {
@@ -243,6 +214,34 @@ fn fmt_dims(
     }
     try w.writeAll("]");
 }
+
+pub const Kind = enum(u8) {
+    num,
+    byte,
+    char,
+    array,
+    none,
+
+    pub fn atom(k: Kind) bool {
+        return k != .array;
+    }
+
+    pub fn promote(a: Kind, x: Kind) Kind {
+        std.debug.assert(a.atom() and x.atom());
+        if (a == .char or x == .char) return .char;
+        if (a == .num or x == .num) return .num;
+        return .byte;
+    }
+
+    pub const Into = Cell.To;
+};
+
+pub const Data = extern union {
+    num: f64,
+    byte: u8,
+    char: u32,
+    array: *align(8) Array.Header,
+};
 
 const Cell = @This();
 const std = @import("std");
