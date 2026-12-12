@@ -24,6 +24,7 @@ pub const Prim = enum(u8) {
     member,
 
     //dyad logic
+    match,
     eq,
     neq,
     gt,
@@ -99,6 +100,7 @@ pub fn run(t: Prim) *const PrimFn {
         .mod => arith.mod,
         .min => arith.min,
         .max => arith.max,
+        .match => @import("prim/match.zig").run,
         .eq => boolean.eq,
         .neq => boolean.neq,
         .gt => boolean.gt,
@@ -136,6 +138,7 @@ pub fn stack_effect(t: Prim) StackEffect {
         .div,
         .pow,
         .mod,
+        .match,
         .eq,
         .neq,
         .lt,
