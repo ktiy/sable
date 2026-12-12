@@ -4,7 +4,8 @@ pub const ModPrimFn = fn (m: *sbl.Machine, p: Prim) void;
 
 pub const Prim = enum(u8) {
     //monad
-    iota = 0,
+    throw = 0,
+    iota,
     shape,
     length,
     order_up,
@@ -75,6 +76,7 @@ pub fn run(t: Prim) *const PrimFn {
     const shape = @import("prim/shape.zig");
     const nyi = @import("prim/nyi.zig");
     return switch (t) {
+        .throw => @import("prim/throw.zig").run,
         .iota => @import("prim/iota.zig").run,
         .length => @import("prim/length.zig").run,
         .peek => @import("prim/peek.zig").run,
@@ -111,6 +113,7 @@ pub fn run(t: Prim) *const PrimFn {
 
 pub fn stack_effect(t: Prim) StackEffect {
     return switch (t) {
+        .throw => .exit(.monad),
         .iota,
         .shape,
         .length,

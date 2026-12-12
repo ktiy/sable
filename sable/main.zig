@@ -104,7 +104,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     }
 
     if (repl) {
-        var x = try Repl.init(gpa, io);
+        var x = try Repl.init(gpa, io, stdout);
         defer x.deinit();
         try x.run();
         return;

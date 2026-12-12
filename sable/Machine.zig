@@ -322,7 +322,11 @@ pub fn set_args(m: *Machine, av: []const []const u8) !void {
 }
 
 pub fn throw(m: *Machine, e: sbl.RuntimeError.Kind) void {
-    m.e = .{ .kind = e };
+    m.e = .{ .kind = e, .msg = undefined };
+}
+
+pub fn msg_throw(m: *Machine, msg: Cell) void {
+    m.e = .{ .kind = .user, .msg = msg };
 }
 
 pub fn push(m: *Machine, x: Cell) void {

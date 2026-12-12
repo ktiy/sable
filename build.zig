@@ -1,25 +1,40 @@
 pub fn build(b: *std.Build) void {
+    const optimize = b.standardOptimizeOption(.{});
     const target = b.standardTargetOptions(.{});
+
     const wasm_target = b.resolveTargetQuery(.{
         .cpu_arch = .wasm64,
         .os_tag = .freestanding,
     });
 
-    const optimize = b.standardOptimizeOption(.{});
-
-    const options = b.addOptions();
-    options.addOption([]const u8, "version", manifest.version);
-
-    const known_folders = b.dependency("known_folders", .{
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const imports = [_]std.Build.Module.Import{
-        .{ .name = "known_folders", .module = known_folders.module("known-folders") },
+    const options = opts: {
+        const o = b.addOptions();
+        o.addOption([]const u8, "version", manifest.version);
+        break :opts o;
     };
 
-    const sable = build_exe(b, "sbl", "sable/main.zig", target, optimize, options, &imports);
+    const known_folders = ret: {
+        const dep = b.dependency("known_folders", .{
+            .target = target,
+            .optimize = optimize,
+        });
+        const mod = dep.module("known-folders");
+        break :ret mod;
+    };
+
+    const imports = [_]std.Build.Module.Import{
+        .{ .name = "known_folders", .module = known_folders },
+    };
+
+    const sable = build_exe(
+        b,
+        "sbl",
+        "sable/main.zig",
+        target,
+        optimize,
+        options,
+        &imports,
+    );
 
     const sbl_wasm = b.createModule(.{
         .root_source_file = b.path("sable/main.zig"),
@@ -46,7 +61,12 @@ pub fn build(b: *std.Build) void {
     const run_sable_mod_tests = b.addRunArtifact(sable_mod_tests);
 
     const web_step = b.step("web", "Build wasm");
-    const install_wasm = b.addInstallFileWithDir(wasm.getEmittedBin(), .prefix, "www/sbl.wasm");
+    const install_wasm = b.addInstallFileWithDir(
+        wasm.getEmittedBin(),
+        .prefix,
+        "www/sbl.wasm",
+    );
+
     const install_web_files = b.addInstallDirectory(.{
         .source_dir = b.path("web"),
         .install_dir = .prefix,
@@ -88,14 +108,17 @@ fn build_exe(
     options: *std.Build.Step.Options,
     imports: []const std.Build.Module.Import,
 ) *std.Build.Module {
+    const small = optimize == .small;
+
     const module = b.addModule(name, .{
         .root_source_file = b.path(src),
         .target = target,
         .optimize = optimize,
         .single_threaded = true,
         .imports = imports,
-        .strip = optimize == .small,
-        .unwind_tables = if (optimize == .small) .none else null,
+        .strip = small,
+        .unwind_tables = if (small) .none else null,
+        .omit_frame_pointer = small,
     });
 
     module.addImport(name, module);
@@ -104,6 +127,7 @@ fn build_exe(
     const exe = b.addExecutable(.{
         .name = name,
         .root_module = module,
+        .linkage = .static,
     });
 
     if (optimize != .debug) {

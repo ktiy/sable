@@ -80,6 +80,12 @@ pub const StackEffect = struct {
         return .{ .in = in, .out = out };
     }
 
+    pub fn exit(x: StackEffect) StackEffect {
+        var ret = x;
+        ret.diverge = true;
+        return ret;
+    }
+
     pub fn eq(a: StackEffect, b: StackEffect) bool {
         return a.diverge and b.diverge or (a.in == b.in and a.out == b.out);
     }

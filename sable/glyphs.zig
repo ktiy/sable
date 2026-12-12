@@ -1,6 +1,6 @@
 // zig fmt: off
-pub const prims = "ιρ⧻△▽¬□⍸↓↑Ρ/⊂⌢∊=≠>≥<≤∧∨+-×÷*|↧↥";
-pub const pkeys = "islrR‿pIdtS/ejE‿=‿>‿<&|‿‿+-‿‿mM";
+pub const prims = "!ιρ⧻△▽¬□⍸↓↑Ρ/⊂⌢∊=≠>≥<≤∧∨+-×÷*|↧↥";
+pub const pkeys = "‿islrR‿pIdtS/ejE‿=‿>‿<&|‿‿+-‿‿mM";
 pub const mods  = "ˊ¨⍤ˋ";
 pub const mkeys = "1234";
 pub const glyphs= "∅∘.,~⫦⊪" ++ prims ++ mods  ++ "‿⋄←¯%⎕";

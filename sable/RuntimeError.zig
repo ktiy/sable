@@ -1,8 +1,13 @@
 // TODO: use/report on actual source positions
 kind: Kind,
+msg: sbl.Cell = .none(),
 i: SourceIndex = .none,
 
 pub fn format(self: RuntimeError, w: *std.Io.Writer) !void {
+    if (self.kind == .user) {
+        try w.print("{f}", .{self.msg});
+        return;
+    }
     try w.print("!{s}", .{@tagName(self.kind)});
 }
 
@@ -42,6 +47,7 @@ pub const Kind = enum {
     os,
     unbound,
     limit,
+    user,
 
     pub fn from(e: Any) Kind {
         return switch (e) {
@@ -63,3 +69,4 @@ pub const none = RuntimeError{ .kind = .none };
 
 const RuntimeError = @This();
 const std = @import("std");
+const sbl = @import("sbl");

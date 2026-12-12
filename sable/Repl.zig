@@ -18,10 +18,15 @@ pub fn keymap(c: u8) ?u21 {
     return null;
 }
 
-pub fn init(gpa: std.mem.Allocator, io: std.Io) !Repl {
+pub fn init(
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    out: *std.Io.Writer,
+) !Repl {
     return .{
         .gpa = gpa,
-        .r = Readline{},
+        // TODO: use no_color from std.init.environ_map
+        .r = .init(gpa, out, true),
         .st = try sbl.SymTable.init(gpa),
         .m = sbl.Machine.init(gpa, io, .empty),
     };
@@ -37,6 +42,7 @@ pub fn deinit(o: *Repl) void {
     o.st.deinit();
     o.av.deinit(o.gpa);
     o.cv.deinit(o.gpa);
+    o.r.deinit();
 }
 
 pub fn run(self: *Repl) !void {
@@ -130,8 +136,7 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
     _ = o.m.run();
 
     if (o.m.e.kind != .none) {
-        o.r.write_bytes("!");
-        o.r.write_bytes(@tagName(o.m.e.kind));
+        o.r.colour_print(Readline.colour.red, "{f}", .{o.m.e});
         o.r.write_bytes("\r\n");
         return;
     }
