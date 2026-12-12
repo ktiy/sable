@@ -101,7 +101,6 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
     );
 
     if (prog.errors.len > 0) {
-        prog.deinit(o.gpa);
         o.av.restore(cp);
         o.cv.shrinkRetainingCapacity(cv_len);
         for (prog.errors) |e| {
@@ -109,6 +108,7 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
             o.r.write_bytes(@tagName(e.kind));
             o.r.write_bytes("\r\n");
         }
+        prog.deinit(o.gpa);
         return;
     }
 

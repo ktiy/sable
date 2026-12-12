@@ -164,13 +164,3 @@ fn fill_atom(
         },
     }
 }
-
-fn get_wrap(x: sbl.Cell, i: usize) sbl.Cell {
-    if (x.atom()) return x;
-
-    const arr = x.into(.array);
-    const idx = i % arr.header.len;
-
-    const y = arr.get(idx);
-    return y.dupe();
-}

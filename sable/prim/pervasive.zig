@@ -64,15 +64,23 @@ pub fn cmp(comptime F: type) PrimFn {
 
 fn apply1(comptime Op: type, m: MachinePtr, x: Cell) Cell {
     return apply1_e(Op, m, x) catch {
+        x.release(m.gpa);
         m.throw(.oom);
-        return x;
+        return .none();
     };
 }
 
 fn apply(comptime Op: type, m: MachinePtr, a: Cell, x: Cell) Cell {
-    return apply_e(Op, m, a, x) catch {
-        m.throw(.oom);
-        return a;
+    return apply_e(Op, m, a, x) catch |e| {
+        a.release(m.gpa);
+        x.release(m.gpa);
+        switch (e) {
+            error.OutOfMemory => m.throw(.oom),
+            error.Rank => m.throw(.rank),
+            error.Shape => m.throw(.shape),
+            error.NotYetImplemented => m.throw(.nyi),
+        }
+        return .none();
     };
 }
 
@@ -240,9 +248,9 @@ fn broadcast(
     comptime gt_k: Cell.Kind,
     comptime lt_k: Cell.Kind,
     comptime gt_left: bool,
-    xs: []Op.out(k).Into(),
-    gts: []const gt_k.Into(),
-    lts: []const lt_k.Into(),
+    noalias xs: []Op.out(k).Into(),
+    noalias gts: []const gt_k.Into(),
+    noalias lts: []const lt_k.Into(),
     rep: usize,
 ) void {
     if (rep == 1) {
