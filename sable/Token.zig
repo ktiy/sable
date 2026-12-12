@@ -219,6 +219,7 @@ pub const Lexer = struct {
             .start_backslash => switch (try lex.peek()) {
                 '\n' => {
                     lex.incr();
+                    t.pos.start = lex.pos;
                     continue :state .start;
                 },
                 else => return Error.unexpected_character,

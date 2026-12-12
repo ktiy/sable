@@ -104,7 +104,11 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
         prog.deinit(o.gpa);
         o.av.restore(cp);
         o.cv.shrinkRetainingCapacity(cv_len);
-        o.r.write_bytes("!compile\r\n");
+        for (prog.errors) |e| {
+            o.r.write_bytes("!");
+            o.r.write_bytes(@tagName(e.kind));
+            o.r.write_bytes("\r\n");
+        }
         return;
     }
 

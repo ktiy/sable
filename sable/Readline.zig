@@ -1,9 +1,9 @@
 gpa: std.mem.Allocator,
 out: *std.Io.Writer,
-
 buf: std.ArrayList(u8) = .empty,
-pos: usize = 0,
 hist: std.ArrayList([]u8) = .empty,
+pos: usize = 0,
+row: usize = 0,
 
 pub fn init(
     gpa: std.mem.Allocator,
@@ -25,6 +25,7 @@ pub fn deinit(self: *Readline) void {
 pub fn read_line(self: *Readline, prompt: []const u8) ![:0]const u8 {
     self.buf.clearRetainingCapacity();
     self.pos = 0;
+    self.row = 0;
 
     const saved = plat.enter() catch |e| {
         if (e == error.NotATerminal) return self.plain(prompt);
@@ -38,8 +39,9 @@ pub fn read_line(self: *Readline, prompt: []const u8) ![:0]const u8 {
     var state: enum { start, backslash } = .start;
     while (true) {
         const c = try plat.read_byte();
+        const bs = state == .backslash;
 
-        if (state == .backslash) {
+        if (bs) {
             state = .start;
             if (std.mem.findScalar(u32, glyphs.ukeys, c)) |k| {
                 self.pos -= 1;
@@ -51,11 +53,27 @@ pub fn read_line(self: *Readline, prompt: []const u8) ![:0]const u8 {
         }
 
         switch (c) {
-            '\r', '\n' => {
-                try self.out.writeAll("\r\n");
-                try self.out.flush();
-                if (self.buf.items.len > 0) try self.hist.append(self.gpa, try self.gpa.dupe(u8, self.buf.items));
-                return self.finish();
+            '\r' => {
+                const balanced = try self.balanced_brackets();
+                if (bs or !balanced) {
+                    try self.insert("\n");
+                } else {
+                    self.pos = self.buf.items.len;
+                    try self.render(prompt);
+                    try self.out.writeAll("\r\n");
+                    self.row = 0;
+                    try self.out.flush();
+
+                    const hist_item = try self.gpa.dupe(u8, self.buf.items);
+                    if (self.buf.items.len > 0) {
+                        try self.hist.append(self.gpa, hist_item);
+                    }
+
+                    return self.finish();
+                }
+            },
+            '\n' => {
+                try self.insert("\n");
             },
             3 => {
                 try self.out.writeAll("^C\r\n");
@@ -122,16 +140,76 @@ pub fn read_line(self: *Readline, prompt: []const u8) ![:0]const u8 {
     }
 }
 
+fn balanced_brackets(rl: *Readline) !bool {
+    try rl.buf.append(rl.gpa, 0);
+    defer _ = rl.buf.pop();
+
+    const buf = rl.buf.items[0 .. rl.buf.items.len - 1 :0];
+    var lex = sbl.Token.Lexer.init(buf, 0);
+
+    var i: isize = 0;
+    while (true) {
+        const t = lex.next() catch return true; // let eval report lex errors
+        switch (t.kind) {
+            .eof => break,
+            .paren_open, .brace_open, .array_open => i += 1,
+            .paren_close, .brace_close, .array_close => i -= 1,
+            else => {},
+        }
+    }
+    return i <= 0;
+}
+
 fn render(rl: *Readline, prompt: []const u8) !void {
     const w = rl.out;
-    try w.writeAll("\r");
-    try colour.print(w, theme.prompt, "{s}", .{prompt});
-    try w.writeAll(rl.buf.items);
-    try w.writeAll("\x1b[K");
+    const text = rl.buf.items;
 
-    const rest = try std.unicode.utf8CountCodepoints(rl.buf.items[rl.pos..]);
-    if (rest > 0) try w.print("\x1b[{d}D", .{rest});
+    if (rl.row > 0) try w.print("\x1b[{d}A", .{rl.row});
+    try w.writeAll("\r\x1b[J");
+
+    var rows: usize = 1;
+    try rl.lead(prompt, true);
+    for (text) |ch| {
+        if (ch == '\n') {
+            try w.writeAll("\r\n");
+            try rl.lead(prompt, false);
+            rows += 1;
+        } else try w.writeByte(ch);
+    }
+
+    var row: usize = 0;
+    var start: usize = 0;
+    for (text[0..rl.pos], 0..) |ch, i| {
+        if (ch == '\n') {
+            row += 1;
+            start = i + 1;
+        }
+    }
+    const lead_w = try std.unicode.utf8CountCodepoints(prompt);
+
+    const line = text[start..rl.pos];
+    const line_cnt = try std.unicode.utf8CountCodepoints(line);
+    const col = lead_w + line_cnt;
+
+    if (rows - 1 > row) try w.print("\x1b[{d}A", .{rows - 1 - row});
+    try w.print("\x1b[{d}G", .{col + 1});
+    rl.row = row;
     try w.flush();
+}
+
+fn lead(rl: *Readline, prompt: []const u8, first: bool) !void {
+    const cont = "… ";
+    const w = rl.out;
+    if (first) {
+        if (colour.enabled) try w.writeAll(theme.prompt);
+        try w.writeAll(prompt);
+    } else {
+        const width = try std.unicode.utf8CountCodepoints(prompt);
+        if (colour.enabled) try w.writeAll(colour.bright_black);
+        for (0..width -| 2) |_| try w.writeByte(' ');
+        try w.writeAll(cont);
+    }
+    if (colour.enabled) try w.writeAll(colour.reset);
 }
 
 fn insert(rl: *Readline, s: []const u8) !void {
