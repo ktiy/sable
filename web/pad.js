@@ -103,8 +103,8 @@ const run = async () => {
 
   const { ok, text } = await run_program(src.value);
 
-  out.textContent = text;
-  out.className = ok ? "" : "err";
+  result.textContent = text;
+  result.className = ok ? "" : "err";
   stat.textContent = ok ? "OK" : "Error";
   run_btn.disabled = false;
 };
