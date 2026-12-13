@@ -222,7 +222,7 @@ fn modify(x: *Self, node: Node) E!StackEffect {
         },
         .each => { // : monad -> monad ; dyad -> dyad
             if (operand.in == 1 and operand.out == 0) {
-                return .nilad;
+                return operand;
             }
             if (operand.in == 2 and operand.out == 1) {
                 return .dyad;

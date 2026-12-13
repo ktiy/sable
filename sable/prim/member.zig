@@ -6,55 +6,39 @@ pub fn run(m: *sbl.Machine) void {
     defer x.release(m.gpa);
     defer a.release(m.gpa);
 
-    if (!a.atom()) {
-        // TODO
-        m.throw(.nyi);
+    const xa: ?sbl.Array = if (x.atom()) null else x.into(.array);
+
+    if (a.atom()) {
+        const ret: f64 = if (member(x, xa, a)) 1 else 0;
+        return m.push(.num(ret));
+    }
+
+    const aa = a.into(.array);
+    const out = sbl.Array.init(m.gpa, aa.shape(), .num) catch {
+        m.throw(.oom);
         return;
+    };
+    for (out.items(.num), 0..) |*z, i| {
+        z.* = if (member(x, xa, aa.get(i))) 1 else 0;
     }
-
-    if (x.atom()) {
-        switch (a.promote(x)) {
-            inline .num, .char, .byte => |k| {
-                const aa = a.coerce(k);
-                const xx = x.coerce(k);
-                const num: f64 = @floatFromInt(@intFromBool(aa == xx));
-                m.push(.num(num));
-                return;
-            },
-            else => unreachable,
-        }
-    }
-
-    const arr = x.into(.array);
-    switch (arr.ty()) {
-        inline .num, .char, .byte => |ak| {
-            const k = comptime arr_kind(ak);
-            const aa = a.coerce(k);
-            const elems = arr.items(ak);
-            for (elems) |elem| {
-                if (elem == aa) {
-                    m.push(.num(1));
-                    return;
-                }
-            }
-            m.push(.num(0));
-            return;
-        },
-        .any => {
-            m.throw(.nyi);
-            return;
-        },
-    }
+    m.push(.array(out.freeze()));
 }
 
-fn arr_kind(k: sbl.Array.Kind) sbl.Cell.Kind {
-    return switch (k) {
-        .num => .num,
-        .char => .char,
-        .byte => .byte,
-        else => unreachable,
-    };
+fn member(x: sbl.Cell, xa: ?sbl.Array, e: sbl.Cell) bool {
+    if (xa) |xs| {
+        for (0..xs.sz()) |i| {
+            if (same(e, xs.get(i))) return true;
+        }
+        return false;
+    }
+    return same(e, x);
+}
+
+fn same(a: sbl.Cell, x: sbl.Cell) bool {
+    if (a.empty() or x.empty()) return a.empty() and x.empty();
+    return match(a, x);
 }
 
 const sbl = @import("sbl");
 const std = @import("std");
+const match = @import("match.zig").eq;
