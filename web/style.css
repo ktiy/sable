@@ -5,9 +5,10 @@
     font-style: normal;
 }
 :root {
-    --bg: #eeeeee;
+    --bg: #ffeeee;
     --fg: #111111;
-    --pad: #ffffff;
+    --pad: #fefefe;
+    --pad-bar: #fff8f8;
     --border: #cccccc;
     --accent: #2222ff;
     --accent-bright: #000088;
@@ -47,15 +48,16 @@ pre, .glyphs {
     font-family: "FairfaxHD", monospace;
     font-size: 18px;
 }
-.glyphs {
+.glyphs, #result {
     font-size: 22px;
     word-break: break-all;
+    background: var(--pad-bar);
+    min-height: 2em;
 }
 .glyphs a {
     text-decoration: none;
     color: var(--accent);
     padding: 0.1rem;
-    font-size: 20px;
 }
 .glyphs a:hover {
     background: rgba(4, 4, 4, .10);
