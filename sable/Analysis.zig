@@ -179,6 +179,13 @@ fn assign(x: *Self, idx: Node.Index, node: Node) E!StackEffect {
     const sym = try x.intern(x.ast.tree.items(.token)[node.lhs]);
     std.debug.assert(sym != .none);
 
+    if (x.ast.tree.items(.kind)[node.rhs] == .id) {
+        const r: Res = .{ .slot = x.env.alloc_slot() };
+        try x.env.bind(x.gpa, sym, StackEffect.nilad, r);
+        x.res[idx] = r;
+        return StackEffect.init(1, 0);
+    }
+
     switch (classify(eff)) {
         .value => {
             const r: Res = .{ .slot = x.env.alloc_slot() };

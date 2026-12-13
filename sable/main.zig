@@ -104,8 +104,8 @@ pub fn main(init: std.process.Init.Minimal) !void {
     }
 
     if (repl) {
-        const no_color_env = try init.environ.getAlloc(arena, "NO_COLOR");
-        const no_color = no_color_env.len > 0;
+        const no_color_env = try init.environ.contains(arena, "NO_COLOR");
+        const no_color = no_color_env;
 
         var x = try Repl.init(gpa, io, stdout, no_color);
         defer x.deinit();
