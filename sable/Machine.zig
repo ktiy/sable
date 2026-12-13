@@ -22,6 +22,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, p: sbl.bc.Program) Machine {
 
 pub fn deinit(m: *Machine) void {
     m.unwind();
+    m.args.release(m.gpa);
     for (m.mem.items) |slot| {
         if (slot) |s| s.release(m.gpa);
     }
