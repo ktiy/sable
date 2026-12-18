@@ -10,8 +10,14 @@ pub const b_or = prim(Or);
 pub const not = pervasive.arith1(Not);
 
 // zig fmt: off
-const Eq   = struct { pub fn cmp(x: anytype, y: anytype) bool { return x == y; } };
-const Neq  = struct { pub fn cmp(x: anytype, y: anytype) bool { return x != y; } };
+const Eq   = struct {
+    pub fn cmp(x: anytype, y: anytype) bool { return x == y; }
+    pub fn sym(x: sbl.Cell, y: sbl.Cell) bool { return x.eql(y); }
+};
+const Neq  = struct {
+    pub fn cmp(x: anytype, y: anytype) bool { return x != y; }
+    pub fn sym(x: sbl.Cell, y: sbl.Cell) bool { return !x.eql(y); }
+};
 const Gt   = struct { pub fn cmp(x: anytype, y: anytype) bool { return x > y; } };
 const Gteq = struct { pub fn cmp(x: anytype, y: anytype) bool { return x >= y; } };
 const Lt   = struct { pub fn cmp(x: anytype, y: anytype) bool { return x < y; } };

@@ -45,6 +45,7 @@ pub fn arith(comptime F: type) PrimFn {
                 .num => F.ff(m, a, x),
                 .byte => F.bb(m, a, x),
                 .char => F.cc(m, a, x),
+
                 else => unreachable,
             };
         }
@@ -55,6 +56,13 @@ pub fn cmp(comptime F: type) PrimFn {
     return prim2(struct {
         pub fn out(comptime _: Cell.Kind) Cell.Kind {
             return .num;
+        }
+        pub inline fn sym(m: MachinePtr, x: sbl.Cell, y: sbl.Cell) Cell.To(.num) {
+            if (!@hasDecl(F, "sym")) {
+                m.throw(.type);
+                return 0;
+            }
+            return if (F.sym(x, y)) 1 else 0;
         }
         pub inline fn call(_: MachinePtr, comptime k: Cell.Kind, a: k.Into(), x: k.Into()) Cell.To(.num) {
             return if (F.cmp(a, x)) 1 else 0;
@@ -118,11 +126,24 @@ fn apply1_a(comptime Op: type, m: MachinePtr, x: Cell) Cell {
             Op.out(k),
             Op.call(m, k, x.coerce(k)),
         ),
+        .sym => {
+            m.throw(.type);
+            return .none();
+        },
         else => unreachable,
     };
 }
 
 fn apply_aa(comptime Op: type, m: MachinePtr, a: Cell, x: Cell) Cell {
+    if (a.is_sym() or x.is_sym()) {
+        if (@hasDecl(Op, "sym")) {
+            return .num(Op.sym(m, a, x));
+        } else {
+            m.throw(.type);
+            return .none();
+        }
+    }
+
     return switch (a.promote(x)) {
         inline .num, .byte, .char => |k| from(
             Op.out(k),

@@ -106,7 +106,7 @@ pub fn into(self: Cell, comptime k: Kind) To(k) {
 }
 
 pub fn coerce(self: Cell, comptime k: Kind) To(k) {
-    std.debug.assert(self.atom());
+    std.debug.assert(self.numeric());
 
     return switch (k) {
         .num => switch (self.k) {
@@ -132,7 +132,7 @@ pub fn coerce(self: Cell, comptime k: Kind) To(k) {
 }
 
 pub fn compare(x: Cell, y: Cell) std.math.Order {
-    std.debug.assert(x.atom() and y.atom());
+    std.debug.assert(x.numeric() and y.numeric());
 
     const k = x.promote(y);
     return switch (k) {
@@ -150,6 +150,15 @@ pub fn compare(x: Cell, y: Cell) std.math.Order {
         ),
         else => unreachable,
     };
+}
+
+pub fn eql(x: Cell, y: Cell) bool {
+    if (x.k == .sym or y.k == .sym) {
+        if (x.k != y.k) return false;
+        return x.x.sym == y.x.sym;
+    }
+    if (x.empty() or y.empty()) return x.k == y.k;
+    return x.compare(y) == .eq;
 }
 
 pub fn dupe(x: Cell) Cell {
@@ -259,7 +268,7 @@ pub const Kind = enum(u8) {
     }
 
     pub fn promote(a: Kind, x: Kind) Kind {
-        std.debug.assert(a.atom() and x.atom());
+        std.debug.assert(a.numeric() and x.numeric());
         if (a == .char or x == .char) return .char;
         if (a == .num or x == .num) return .num;
         return .byte;
