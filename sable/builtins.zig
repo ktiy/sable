@@ -1,24 +1,26 @@
 pub const Builtin = enum {
-    echo,
-    print,
-    putc,
+    e,
+    p,
+    pc,
     av,
     w,
     frc,
     frb,
+    fls,
     num,
     q,
     refc,
 };
 
 pub const map = std.StaticStringMap(Builtin).initComptime(&.{
-    .{ "echo", .echo },
-    .{ "print", .print },
-    .{ "putc", .putc },
     .{ "av", .av },
+    .{ "e", .e },
+    .{ "p", .p },
+    .{ "pc", .pc },
     .{ "w", .w },
     .{ "frc", .frc },
     .{ "frb", .frb },
+    .{ "dir", .fls },
     .{ "num", .num },
     .{ "q", .q },
     .{ "refc", .refc },
@@ -26,13 +28,14 @@ pub const map = std.StaticStringMap(Builtin).initComptime(&.{
 
 pub fn stack_effect(b: Builtin) Stack_Effect {
     return switch (b) {
-        .echo => .init(1, 1),
-        .print => .init(1, 0),
-        .putc => .init(1, 0),
         .av => .init(0, 1),
+        .e => .init(1, 1),
+        .p => .init(1, 0),
+        .pc => .init(1, 0),
         .w => .init(1, 0),
         .frc => .init(1, 1),
         .frb => .init(1, 1),
+        .fls => .init(1, 1),
         .num => .init(1, 1),
         .q => .{ .in = 0, .out = 0, .diverge = true },
         .refc => .init(1, 2),
@@ -41,13 +44,14 @@ pub fn stack_effect(b: Builtin) Stack_Effect {
 
 pub fn run(m: M, b: Builtin) void {
     return switch (b) {
-        .echo => echo(m),
-        .print => print(m),
-        .putc => putc(m),
+        .e => echo(m),
+        .p => print(m),
+        .pc => putc(m),
         .av => av(m),
         .w => w(m),
         .frc => if (builtin.os.tag == .freestanding) nyi(m) else frc(m),
         .frb => if (builtin.os.tag == .freestanding) nyi(m) else frb(m),
+        .fls => if (builtin.os.tag == .freestanding) nyi(m) else fls(m),
         .num => num(m),
         .q => q(m),
         .refc => refc(m),
@@ -140,6 +144,62 @@ fn frb(m: M) void {
     const len: i64 = @intCast(fb.len);
     const ret = sbl.Array.init(m.gpa, &.{len}, .byte) catch return m.throw(.oom);
     @memcpy(ret.items(.byte), fb);
+
+    m.push(.array(ret.freeze()));
+}
+
+fn fls(m: M) void {
+    fls_e(m) catch |e| switch (e) {
+        error.OutOfMemory => m.throw(.oom),
+        else => m.throw(.os),
+    };
+}
+
+fn fls_e(m: M) !void {
+    const x = m.pop();
+    if (x.atom()) return m.throw(.type);
+
+    const arr = x.into(.array);
+    defer arr.release(m.gpa);
+
+    if (arr.ty() != .char) return m.throw(.type);
+
+    const path_u32 = arr.char_slice();
+    var path_buf: [std.fs.max_path_bytes]u8 = undefined;
+    var i: usize = 0;
+    for (path_u32) |cp| {
+        const c: u21 = @intCast(cp);
+        i += try std.unicode.utf8Encode(c, path_buf[i..]);
+    }
+
+    const path = path_buf[0..i];
+    const cwd = std.Io.Dir.cwd();
+    const dir = try cwd.openDir(m.io, path, .{
+        .iterate = true,
+    });
+
+    var xs: std.ArrayList(sbl.Cell) = .empty;
+    defer xs.deinit(m.gpa);
+
+    var it = dir.iterate();
+    while (try it.next(m.io)) |ent| {
+        const len = try std.unicode.utf8CountCodepoints(ent.name);
+        const str = try sbl.Array.init(m.gpa, &.{@intCast(len)}, .char);
+        const view = try std.unicode.Utf8View.init(ent.name);
+        var utf8 = view.iterator();
+
+        i = 0;
+        while (utf8.nextCodepoint()) |cp| : (i += 1) {
+            str.items(.char)[i] = cp;
+        }
+
+        try xs.append(m.gpa, .array(str.freeze()));
+    }
+
+    const ret = try sbl.Array.init(m.gpa, &.{@intCast(xs.items.len)}, .any);
+    for (xs.items, 0..) |elem, idx| {
+        ret.items(.any)[idx] = elem;
+    }
 
     m.push(.array(ret.freeze()));
 }
