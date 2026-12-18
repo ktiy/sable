@@ -10,6 +10,8 @@ pub const Prim = enum(u8) {
     length,
     order_up,
     order_down,
+    floor,
+    ceil,
     not,
 
     //dyad
@@ -91,6 +93,8 @@ pub fn run(t: Prim) *const PrimFn {
         .member => @import("prim/member.zig").run,
         .order_up => sort.up,
         .order_down => sort.down,
+        .floor => arith.floor,
+        .ceil => arith.ceil,
         .not => boolean.not,
         .add => arith.add,
         .sub => arith.sub,
@@ -120,6 +124,8 @@ pub fn stack_effect(t: Prim) StackEffect {
         .length,
         .order_up,
         .order_down,
+        .floor,
+        .ceil,
         .not,
         => StackEffect.monad,
         .peek,

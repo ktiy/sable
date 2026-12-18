@@ -12,9 +12,9 @@
   :type 'integer
   :safe #'integerp)
 
-(defconst sable--monads  "!⍳⍴‖△▽¬")
+(defconst sable--monads  "!⍳⍴‖△▽⌊⌈¬")
 (defconst sable--dyads   "□⍸↓↑ϼ/⊂⍪∊≡=≠>≥<≤∧∨+-×÷*|↧↥")
-(defconst sable--mokeys  "‿islrR‿")
+(defconst sable--mokeys  "‿islrRfF‿")
 (defconst sable--dykeys  "pIdtS/ejEx‿=‿>‿<&|‿‿+-‿‿mM")
 (defconst sable--mods    "ˊ¨⍤ˋ")
 (defconst sable--mkeys   "1234")

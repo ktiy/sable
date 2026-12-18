@@ -1,5 +1,8 @@
 const prim = @import("pervasive.zig").arith;
+const prim1 = @import("pervasive.zig").arith1;
 
+pub const floor = prim1(Floor);
+pub const ceil = prim1(Floor);
 pub const add = prim(Add);
 pub const sub = prim(Sub);
 pub const mul = prim(Mul);
@@ -22,6 +25,18 @@ pub fn Op(comptime p: sbl.primitives.Prim) type {
 
 // zig fmt: off
 const N=f64; const B=u8; const C=u32;
+const Floor = struct {
+    pub fn f(_:M, x:N) N { return @floor(x); }
+    pub fn b(_:M, x:B) B { return x; }
+    pub fn c(_:M, x:C) C { return x; }
+};
+
+const Ceil = struct {
+    pub fn f(_:M, x:N) N { return @ceil(x); }
+    pub fn b(_:M, x:B) B { return x; }
+    pub fn c(_:M, x:C) C { return x; }
+};
+
 const Add = struct {
     pub fn ff(_:M, x:N, y:N) N { return x + y; }
     pub fn bb(_:M, x:B, y:B) B { return x +% y; }
