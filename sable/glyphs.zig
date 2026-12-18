@@ -1,5 +1,5 @@
 // zig fmt: off
-pub const prims = "!⍳⍴‖△▽¬□⍸↓↑ϼ/⊂⌢∊≡=≠>≥<≤∧∨+-×÷*|↧↥";
+pub const prims = "!⍳⍴‖△▽¬□⍸↓↑ϼ/⊂⍪∊≡=≠>≥<≤∧∨+-×÷*|↧↥";
 pub const pkeys = "‿islrR‿pIdtS/ejEx‿=‿>‿<&|‿‿+-‿‿mM";
 pub const mods  = "ˊ¨⍤ˋ";
 pub const mkeys = "1234";
