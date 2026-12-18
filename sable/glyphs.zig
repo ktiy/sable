@@ -1,10 +1,10 @@
 // zig fmt: off
-pub const prims = "!ιρ⧻△▽¬□⍸↓↑Ρ/⊂⌢∊≡=≠>≥<≤∧∨+-×÷*|↧↥";
+pub const prims = "!⍳⍴‖△▽¬□⍸↓↑ϼ/⊂⌢∊≡=≠>≥<≤∧∨+-×÷*|↧↥";
 pub const pkeys = "‿islrR‿pIdtS/ejEx‿=‿>‿<&|‿‿+-‿‿mM";
 pub const mods  = "ˊ¨⍤ˋ";
 pub const mkeys = "1234";
-pub const glyphs= "∅∘.,~⫦⊪" ++ prims ++ mods  ++ "‿⋄←¯%⎕";
-pub const keys  = "nc‿‿‿oO" ++ pkeys ++ mkeys ++ " ;[_‿@";
+pub const glyphs= "∘.,⊣⫣⫤" ++ prims ++ mods  ++ "‿⋄←¯∅@⎕%";
+pub const keys  = "c‿‿9(8" ++ pkeys ++ mkeys ++ " ;[_n‿@‿";
 
 pub const uprims = utf32(prims);
 pub const upkeys = utf32(pkeys);

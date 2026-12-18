@@ -12,14 +12,14 @@
   :type 'integer
   :safe #'integerp)
 
-(defconst sable--monads  "!ιρ⧻△▽¬")
-(defconst sable--dyads   "□⍸↓↑Ρ/⊂⌢∊≡=≠>≥<≤∧∨+-×÷*|↧↥")
+(defconst sable--monads  "!⍳⍴‖△▽¬")
+(defconst sable--dyads   "□⍸↓↑ϼ/⊂⌢∊≡=≠>≥<≤∧∨+-×÷*|↧↥")
 (defconst sable--mokeys  "‿islrR‿")
 (defconst sable--dykeys  "pIdtS/ejEx‿=‿>‿<&|‿‿+-‿‿mM")
 (defconst sable--mods    "ˊ¨⍤ˋ")
 (defconst sable--mkeys   "1234")
-(defconst sable--stack   "∅∘.,~⫦⊪")
-(defconst sable--skeys   "nc‿‿‿oO")
+(defconst sable--stack   "∅∘.,⊣⫣⫤")
+(defconst sable--skeys   "nc‿‿9(8")
 (defconst sable--misc    "‿⋄←¯%⎕")
 (defconst sable--misckeys " ;[_‿@")
 

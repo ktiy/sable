@@ -199,9 +199,9 @@ pub const Lexer = struct {
                 '∘' => t.kind = lex.atom(.id),
                 '.' => t.kind = lex.atom(.dup),
                 ',' => t.kind = lex.atom(.pop),
-                '~' => t.kind = lex.atom(.swap),
-                '⫦' => t.kind = lex.atom(.over),
-                '⊪' => t.kind = lex.atom(.rot),
+                '⊣' => t.kind = lex.atom(.swap),
+                '⫣' => t.kind = lex.atom(.over),
+                '⫤' => t.kind = lex.atom(.rot),
                 else => |c| {
                     if (std.mem.findScalar(u32, glyphs.uprims, c)) |i| {
                         const idx: u8 = @intCast(i);
