@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" >
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>sable: online repl</title>
+    <link rel="icon" type="image/x-icon" href="icon.png" >
+    <link rel="stylesheet" href="style/font.css" >
+    <link rel="stylesheet" href="style/main.css" >
+    <link rel="stylesheet" href="style/repl.css" >
+  </head>
+  <body>
+    <main>
+      <p><pre>
+┌─────────────────┐
+│<a href=".." >sable</a> online repl│
+└─────────────────┘
+      </pre></p>
+      <div class="repl" >
+      <div class="glyphs" id="glyphs"></div>
+      <div class="editor">
+        <div id="hl" aria-hidden="true" ></div>
+        <textarea id="src" spellcheck="false" wrap="off" autofocus></textarea>
+      </div>
+      <pre id="result" ></pre>
+
+      <div class="bar" >
+        <span id="status" >Loading</span>
+        <button id="run" disabled >Run</button>
+      </div>
+      </div>
+    </main>
+    <script src="src/sbl.js"></script>
+    <script src="src/pad.js"></script>
+  </body>
+</html>

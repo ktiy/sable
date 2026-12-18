@@ -64,13 +64,13 @@ pub fn build(b: *std.Build) void {
     const install_wasm = b.addInstallFileWithDir(
         wasm.getEmittedBin(),
         .prefix,
-        "www/sbl.wasm",
+        "web/dat/sbl.wasm",
     );
 
     const install_web_files = b.addInstallDirectory(.{
         .source_dir = b.path("web"),
         .install_dir = .prefix,
-        .install_subdir = "www",
+        .install_subdir = "web",
     });
 
     const web_pad_header = b.fmt(
@@ -80,7 +80,7 @@ pub fn build(b: *std.Build) void {
         \\
     , .{ glyphs.glyphs, glyphs.keys });
 
-    const web_pad_body = @embedFile("web/pad.js");
+    const web_pad_body = @embedFile("web/src/pad.js");
 
     const wf = b.addWriteFiles();
     const web_pad = wf.add("pad.js", b.fmt("{s}{s}", .{
@@ -88,7 +88,7 @@ pub fn build(b: *std.Build) void {
         web_pad_body,
     }));
 
-    const install_web_pad = b.addInstallFile(web_pad, "www/pad.js");
+    const install_web_pad = b.addInstallFile(web_pad, "web/src/pad.js");
 
     install_web_pad.step.dependOn(&install_web_files.step);
 

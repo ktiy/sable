@@ -1,58 +1,43 @@
-@font-face {
-    font-family: "FairfaxHD";
-    src: url("fairfax-hd/FairfaxHD.ttf") format("truetype");
-    font-weight: 400;
-    font-style: normal;
-}
 :root {
-    --bg: #ffeeee;
-    --fg: #111111;
-    --pad: #fefefe;
-    --pad-bar: #fff8f8;
-    --border: #cccccc;
-    --accent: #2222ff;
-    --accent-bright: #000088;
+    --pad-bg: #eeeeee;
+    --pad-fg: #010101;
+    --pad-bar: #eee8e8;
     --err: #ff2222;
     --sbl-string: #262;
     --sbl-comment: #aaa;
-    --sbl-num: #09a;
+    --sbl-num: #089;
     --sbl-builtin: #c72;
     --sbl-syntax: #666;
-    --sbl-stack: #dcf;
+    --sbl-stack: #bae;
     --sbl-mod: #aa0;
-    --sbl-monad: #22c;
-    --sbl-dyad: #c22;
+    --sbl-monad: #010101;
+    --sbl-dyad: #22c;
+    --pad-accent: #006;
+    --pad-accent2: #00b;
+    --border: #000;
 }
-* { box-sizing: border-box; }
-body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: sans-serif;
-}
-main {
-    max-width: 720px;
+
+.repl {
     margin: 0 auto;
-    padding: 2rem;
+    max-width: 60rem;
 }
-h1 {
-    margin: 0 0 .25rem;
-}
-pre, .glyphs {
+
+#result, .glyphs {
     width: 100%;
     margin: 0;
     padding: 0.5rem;
     border: 1px solid var(--border);
     background: var(--pad);
-    color: var(--fg);
-    font-family: "FairfaxHD", monospace;
-    font-size: 18px;
+    color: var(--pad-fg);
+    font-family: "SAX561", monospace;
+    font-size: 24px;
+    text-align: left;
 }
 .glyphs, #result {
-    font-size: 22px;
+    font-size: 24px;
     word-break: break-all;
     background: var(--pad-bar);
-    min-height: 2em;
+    min-height: 1em;
 }
 .glyphs a {
     text-decoration: none;
@@ -71,18 +56,19 @@ pre, .glyphs {
     margin: 0;
     padding: 0.5rem;
     border: 1px solid var(--border);
-    font-family: "FairfaxHD", monospace;
-    font-size: 18px;
+    font-family: "SAX561", monospace;
+    font-size: 24px;
     line-height: 1.4;
     white-space: pre;
     tab-size: 4;
+    text-align: left;
 }
 #hl {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: var(--pad);
-    color: var(--fg);
+    background: var(--pad-bg);
+    color: var(--pad-fg);
     border-color: transparent;
     pointer-events: none;
 }
@@ -94,36 +80,36 @@ textarea#src {
     overflow: auto;
     background: transparent;
     color: transparent;
-    caret-color: var(--fg);
+    caret-color: var(--pad-fg);
 }
 textarea#src::selection {
     background-color: rgba(20, 20, 255, .25);
 }
 textarea#src:focus {
     outline: none;
-    border: 1px solid var(--accent);
+    border: 1px solid var(--pad-accent);
 }
 textarea#src.pending,
 textarea#src.pending:focus {
-    border: 1px solid var(--accent-bright);
+    border: 1px solid var(--pad-accent2);
 }
 pre {
-    min-height: 5rem;
     white-space: pre-wrap;
     overflow-x: auto;
 }
-pre.err {
+.err#result {
     color: var(--err);
 }
 button {
     padding: .4rem .8rem;
     border: 1px solid var(--border);
-    background: var(--accent);
-    color: var(--pad);
+    background: var(--pad-fg);
+    color: var(--pad-bg);
+    font: inherit;
 }
 button:hover {
-    background: var(--pad);
-    color: var(--accent);
+    background: var(--pad-bg);
+    color: var(--pad-fg);
 }
 .bar {
     display: flex;
@@ -131,8 +117,11 @@ button:hover {
     align-items: center;
     margin: .75rem 0;
     flex-wrap: wrap;
+    justify-content: flex-end;
 }
-.sbl_string, .sbl_char { color: var(--sbl-string); }
+
+.sbl_string,
+.sbl_char { color: var(--sbl-string); }
 .sbl_comment { color: var(--sbl-comment); }
 .sbl_num { color: var(--sbl-num); }
 .sbl_builtin { color: var(--sbl-builtin); }

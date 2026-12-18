@@ -1,0 +1,35 @@
+:root {
+    --bg: #bb1b28;
+    --fg: #ffffff;
+    --accent: #c8ffdf;
+}
+
+* { cursor: url("../dat/ptr.png"), pointer; }
+
+body {
+    width: 100%;
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--fg);
+}
+
+main {
+    padding: 32px;
+    margin: 0px auto;
+    font-size: 24px;
+    text-align: center;
+    font-family: "SAX561", monospace;
+}
+
+main pre {
+    font-family: "SAX561", monospace;
+}
+
+a {
+    color: var(--accent);
+}
+
+a:hover {
+    color: var(--bg);
+    background-color: var(--accent);
+}
