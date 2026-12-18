@@ -1,4 +1,4 @@
-const sbl = fetch("../dat/sbl.wasm")
+const sbl = fetch("/sable/dat/sbl.wasm")
   .then(r => r.arrayBuffer())
   .then(b => WebAssembly.instantiate(b, {}))
   .then(({ instance: { exports: x } }) => {

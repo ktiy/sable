@@ -78,7 +78,7 @@ redraw();
 let worker;
 const restart = () => {
   worker?.terminate();
-  worker = new Worker("src/worker.js");
+  worker = new Worker("/sable/src/worker.js");
 };
 restart();
 

@@ -1,4 +1,4 @@
-importScripts("sbl.js");
+importScripts("/sable/src/sbl.js");
 
 onmessage = async ({ data }) => {
   try {
