@@ -36,13 +36,22 @@ pub fn none() Cell {
     };
 }
 
+pub fn sym(x: sbl.SymTable.Symbol) Cell {
+    return .{
+        .k = .sym,
+        .x = .{ .sym = @backingInt(x) },
+    };
+}
+
 // zig fmt: off
 pub fn is_num  (x: Cell) bool { return x.k == .num; }
 pub fn is_byte (x: Cell) bool { return x.k == .byte; }
 pub fn is_char (x: Cell) bool { return x.k == .char; }
+pub fn is_sym  (x: Cell) bool { return x.k == .sym; }
 pub fn is_array(x: Cell) bool { return x.k == .array; }
 pub fn empty   (x: Cell) bool { return x.k == .none; }
 pub fn atom    (x: Cell) bool { return x.k != .array; }
+pub fn numeric (x: Cell) bool { return x.k.numeric(); }
 // zig fmt: on
 
 pub fn get(x: Cell, i: usize) Err.Bounds!Cell {
@@ -78,6 +87,7 @@ pub fn To(comptime k: Kind) type {
         .num => f64,
         .byte => u8,
         .char => u32,
+        .sym => u32,
         .array => Array,
         .none => void,
     };
@@ -89,6 +99,7 @@ pub fn into(self: Cell, comptime k: Kind) To(k) {
         .num => self.x.num,
         .byte => self.x.byte,
         .char => self.x.char,
+        .sym => self.x.sym,
         .array => Array{ .header = self.x.array },
         .none => {},
     };
@@ -176,6 +187,9 @@ pub fn format(self: Cell, w: *std.Io.Writer) !void {
             };
             try w.print("'{s}", .{buf[0..len]});
         },
+        .sym => {
+            try w.print("(sym {d})", .{self.into(.sym)});
+        },
         .array => {
             const arr = self.into(.array);
             if (arr.ty() == .char and arr.ra() == 1)
@@ -231,9 +245,17 @@ pub const Kind = enum(u8) {
     char,
     array,
     none,
+    sym,
 
     pub fn atom(k: Kind) bool {
         return k != .array;
+    }
+
+    pub fn numeric(k: Kind) bool {
+        return switch (k) {
+            .num, .byte, .char => true,
+            .sym, .array, .none => false,
+        };
     }
 
     pub fn promote(a: Kind, x: Kind) Kind {
@@ -250,6 +272,7 @@ pub const Data = extern union {
     num: f64,
     byte: u8,
     char: u32,
+    sym: u32,
     array: *align(8) Array.Header,
 };
 

@@ -40,6 +40,7 @@ pub const Node = struct {
         // atoms
         builtin,
         symbol,
+        symbol_lit,
         real,
         byte,
         char,
@@ -317,6 +318,7 @@ const Parser = struct {
         return switch (k) {
             .builtin => .init(.builtin, p.incr()),
             .symbol => .init(.symbol, p.incr()),
+            .symbol_lit => .init(.symbol_lit, p.incr()),
             .byte => .init(.byte, p.incr()),
             .char => .init(.char, p.incr()),
             .real => .init(.real, p.incr()),
@@ -431,6 +433,7 @@ const report = struct {
         switch (node.kind) {
             .builtin,
             .symbol,
+            .symbol_lit,
             .real,
             .byte,
             .char,

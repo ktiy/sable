@@ -11,6 +11,7 @@ pub const Kind = enum(u8) {
 
     builtin = glyphs.uprims.len + glyphs.umods.len,
     symbol,
+    symbol_lit,
     byte,
     char,
     real,
@@ -146,6 +147,11 @@ pub const Lexer = struct {
                     lex.incr();
                     t.kind = .comment_line;
                     continue :state .comment_line;
+                },
+                '~' => {
+                    lex.incr();
+                    t.kind = .symbol_lit;
+                    continue :state .symbol;
                 },
                 'a'...'z', 'A'...'Z', '_' => {
                     lex.incr();
@@ -393,7 +399,7 @@ test "lexer" {
     const gpa = std.testing.allocator;
 
     const src =
-        \\1‿2ι+ˊ %comment
+        \\1‿2⍳+ˊ %comment
         \\[3](1(2))0-
         \\"hello\n"
     ;

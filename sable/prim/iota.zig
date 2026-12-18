@@ -7,7 +7,7 @@ pub fn run(m: *sbl.Machine) void {
     const n: isize = switch (x.k) {
         .num => @intFromFloat(x.x.num),
         .byte => x.x.byte,
-        .char => return m.throw(.type),
+        .char, .sym => return m.throw(.type),
         // TODO: rank > 0
         .array => return m.throw(.nyi),
         .none => return,

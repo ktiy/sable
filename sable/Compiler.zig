@@ -104,6 +104,7 @@ fn expr(w: *Compiler, n: Node.Index) E!void {
         inline .real,
         .byte,
         .char,
+        .symbol_lit,
         .string,
         .string_multiline,
         .none,
@@ -251,6 +252,7 @@ fn is_const(w: *Compiler, comptime k: Node.Kind, n: Node.Index) bool {
         .string,
         .string_multiline,
         .none,
+        .symbol_lit,
         => true,
         .array => {
             const lhs = w.node(.lhs, n);
@@ -304,6 +306,10 @@ fn node_to_cell(w: *Compiler, comptime k: Node.Kind, n: Node.Index) E!?Cell {
         },
         .none => {
             return Cell.none();
+        },
+        .symbol_lit => {
+            if (u.len < 2) return w.invalid(t);
+            return Cell.sym(try w.st.intern(u[1..]));
         },
         .array => {
             const lhs = w.node(.lhs, n);

@@ -116,6 +116,7 @@ fn resolve(x: *Self, idx: Node.Index) E!StackEffect {
         .swap => StackEffect.init(2, 2),
         .over => StackEffect.init(2, 3),
         .rot => StackEffect.init(3, 3),
+        .symbol_lit => StackEffect.init(0, 1),
         .primitive => try x.primitive(node),
         .builtin => try x.builtin(node),
         .symbol => try x.use_symbol(idx, node),

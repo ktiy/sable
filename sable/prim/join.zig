@@ -36,7 +36,7 @@ fn elem_kind(x: sbl.Cell) sbl.Array.Kind {
         .num => .num,
         .byte => .byte,
         .char => .char,
-        .none => .any,
+        .sym, .none => .any,
         .array => x.into(.array).ty(),
     };
 }

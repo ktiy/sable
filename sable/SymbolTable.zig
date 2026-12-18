@@ -1,6 +1,9 @@
 gpa: std.mem.Allocator,
 buf: std.ArrayList(u8) = .empty,
 strs: std.ArrayList(struct { i: u32, j: u32 }) = .empty,
+tys: std.EnumArray(sbl.Cell.Kind, Symbol) = .initUndefined(),
+atys: std.EnumArray(sbl.Array.Kind, Symbol) = .initUndefined(),
+errs: std.EnumArray(sbl.RuntimeError.Kind, Symbol) = .initUndefined(),
 
 pub const Symbol = enum(u32) {
     none = std.math.maxInt(u32),
@@ -8,9 +11,33 @@ pub const Symbol = enum(u32) {
 };
 
 pub fn init(gpa: std.mem.Allocator) !SymTable {
-    return .{
-        .gpa = gpa,
+    var t: SymTable = .{ .gpa = gpa };
+    errdefer t.deinit();
+
+    var tys_iter = t.tys.iterator();
+    while (tys_iter.next()) |ty| switch (ty.key) {
+        .num => ty.value.* = try t.intern("n"),
+        .byte => ty.value.* = try t.intern("b"),
+        .char => ty.value.* = try t.intern("c"),
+        .sym => ty.value.* = try t.intern("s"),
+        .none => ty.value.* = try t.intern("A"),
+        .array => ty.value.* = try t.intern("A"),
     };
+
+    var atys_iter = t.atys.iterator();
+    while (atys_iter.next()) |ty| switch (ty.key) {
+        .num => ty.value.* = try t.intern("N"),
+        .byte => ty.value.* = try t.intern("B"),
+        .char => ty.value.* = try t.intern("C"),
+        .any => ty.value.* = try t.intern("A"),
+    };
+
+    var errs_iter = t.errs.iterator();
+    while (errs_iter.next()) |err| {
+        err.value.* = try t.intern(@tagName(err.key));
+    }
+
+    return t;
 }
 
 pub fn deinit(self: *SymTable) void {
@@ -70,5 +97,26 @@ test "symbol table" {
     try std.testing.expectEqualSlices(u8, "x", x2_str);
 }
 
+fn of_cell(x: sbl.Cell) []const u8 {
+    return switch (x.k) {
+        .num => "n",
+        .byte => "b",
+        .char => "c",
+        .array => switch (x.into(.array).ty()) {
+            .num => "N",
+            .byte => "B",
+            .char => "C",
+            .any => "A",
+        },
+        .none => "A",
+        .sym => "s",
+    };
+}
+
+fn of_err(x: sbl.RuntimeError.Kind) []const u8 {
+    return @tagName(x);
+}
+
 const SymTable = @This();
 const std = @import("std");
+const sbl = @import("sbl");

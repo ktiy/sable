@@ -190,7 +190,7 @@ pub fn exec(m: *Machine, base: usize) bool {
             const zero = switch (c.k) {
                 inline .num, .byte, .char => |k| c.into(k) == 0,
                 .none => true,
-                .array => {
+                .sym, .array => {
                     c.release(m.gpa);
                     m.throw(.type);
                     return m.fail_at(ip);
@@ -230,6 +230,11 @@ pub fn exec(m: *Machine, base: usize) bool {
             };
 
             m.push(.array(ret.freeze()));
+            ip += 1;
+            continue :loop bc[ip];
+        },
+        .sym_lit => |sym| {
+            m.push(.sym(@fromBackingInt(sym)));
             ip += 1;
             continue :loop bc[ip];
         },
