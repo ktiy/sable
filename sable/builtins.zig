@@ -10,6 +10,7 @@ pub const Builtin = enum {
     num,
     q,
     refc,
+    ty,
 };
 
 pub const map = std.StaticStringMap(Builtin).initComptime(&.{
@@ -24,6 +25,7 @@ pub const map = std.StaticStringMap(Builtin).initComptime(&.{
     .{ "num", .num },
     .{ "q", .q },
     .{ "refc", .refc },
+    .{ "ty", .ty },
 });
 
 pub fn stack_effect(b: Builtin) Stack_Effect {
@@ -39,6 +41,7 @@ pub fn stack_effect(b: Builtin) Stack_Effect {
         .num => .init(1, 1),
         .q => .{ .in = 0, .out = 0, .diverge = true },
         .refc => .init(1, 2),
+        .ty => .init(1, 1),
     };
 }
 
@@ -55,6 +58,7 @@ pub fn run(m: M, b: Builtin) void {
         .num => num(m),
         .q => q(m),
         .refc => refc(m),
+        .ty => ty(m),
     };
 }
 
@@ -243,6 +247,16 @@ fn refc(m: M) void {
 
     const arr = x.into(.array);
     return m.push(.num(arr.refc()));
+}
+
+fn ty(m: M) void {
+    const x = m.pop();
+    if (x.atom()) return m.push(.sym(m.st.tys.get(x.k)));
+
+    const arr = x.into(.array);
+    defer arr.release(m.gpa);
+
+    return m.push(.sym(m.st.atys.get(arr.ty())));
 }
 
 fn file_open_path_u32(m: M, path_u32: []const u32) ![]const u8 {

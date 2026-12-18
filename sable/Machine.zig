@@ -11,12 +11,19 @@ mem: std.ArrayList(?Cell) = .empty,
 args: sbl.Cell = .none(),
 stdout: ?*std.Io.Writer = null,
 calls_remaining: u64 = std.math.maxInt(u64),
+st: *sbl.SymTable = undefined,
 
-pub fn init(gpa: std.mem.Allocator, io: std.Io, p: sbl.bc.Program) Machine {
+pub fn init(
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    p: sbl.bc.Program,
+    st: *sbl.SymTable,
+) Machine {
     return .{
         .gpa = gpa,
         .io = io,
         .prog = p,
+        .st = st,
     };
 }
 
@@ -346,7 +353,7 @@ pub fn top(m: *Machine) *Cell {
     return &m.dat[m.dat_p - 1];
 }
 
-pub inline fn pop(m: *Machine) Cell {
+pub fn pop(m: *Machine) Cell {
     std.debug.assert(m.dat_p > 0);
     m.dat_p -= 1;
     return m.dat[m.dat_p];

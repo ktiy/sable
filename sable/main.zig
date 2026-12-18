@@ -107,7 +107,10 @@ pub fn main(init: std.process.Init.Minimal) !void {
         const no_color_env = try init.environ.contains(arena, "NO_COLOR");
         const no_color = no_color_env;
 
-        var x = try Repl.init(gpa, io, stdout, no_color);
+        var st = try SymTable.init(gpa);
+        defer st.deinit();
+
+        var x = try Repl.init(gpa, io, &st, stdout, no_color);
         defer x.deinit();
         try x.run();
         return;
@@ -191,7 +194,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
             try stderr.flush();
         }
 
-        var m = Machine.init(gpa, io, prog);
+        var m = Machine.init(gpa, io, prog, &st);
         defer m.deinit();
         m.stdout = stdout;
 

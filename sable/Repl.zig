@@ -5,7 +5,7 @@ bc: std.ArrayList(sbl.bc.Inst) = .empty,
 loc: std.ArrayList(sbl.SourceFile.Span) = .empty,
 lambdas: std.ArrayList(usize) = .empty,
 arrays: std.ArrayList(sbl.Array) = .empty,
-st: sbl.SymTable,
+st: *sbl.SymTable,
 av: sbl.Analysis.Env = .empty,
 cv: sbl.Compiler.Env = .empty,
 
@@ -21,14 +21,15 @@ pub fn keymap(c: u8) ?u21 {
 pub fn init(
     gpa: std.mem.Allocator,
     io: std.Io,
+    st: *sbl.SymTable,
     out: *std.Io.Writer,
     no_color: bool,
 ) !Repl {
     return .{
         .gpa = gpa,
         .r = .init(gpa, out, !no_color),
-        .st = try sbl.SymTable.init(gpa),
-        .m = sbl.Machine.init(gpa, io, .empty),
+        .st = st,
+        .m = sbl.Machine.init(gpa, io, .empty, st),
     };
 }
 
@@ -39,7 +40,6 @@ pub fn deinit(o: *Repl) void {
     o.loc.deinit(o.gpa);
     o.lambdas.deinit(o.gpa);
     o.arrays.deinit(o.gpa);
-    o.st.deinit();
     o.av.deinit(o.gpa);
     o.cv.deinit(o.gpa);
     o.r.deinit();
@@ -76,7 +76,7 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
     const cp = o.av.checkpoint();
     const cv_len = o.cv.items.len;
 
-    const sema = try sbl.Analysis.run_env(o.gpa, ast, ts, str, &o.st, &o.av);
+    const sema = try sbl.Analysis.run_env(o.gpa, ast, ts, str, o.st, &o.av);
     defer sema.deinit(o.gpa);
     if (sema.errors.len > 0) {
         o.av.restore(cp);
@@ -93,7 +93,7 @@ fn eval(o: *Repl, str: [:0]const u8) !void {
         ast,
         ts,
         str,
-        &o.st,
+        o.st,
         sema,
         &o.cv,
         o.lambdas.items.len,

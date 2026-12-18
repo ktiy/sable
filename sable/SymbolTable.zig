@@ -97,26 +97,6 @@ test "symbol table" {
     try std.testing.expectEqualSlices(u8, "x", x2_str);
 }
 
-fn of_cell(x: sbl.Cell) []const u8 {
-    return switch (x.k) {
-        .num => "n",
-        .byte => "b",
-        .char => "c",
-        .array => switch (x.into(.array).ty()) {
-            .num => "N",
-            .byte => "B",
-            .char => "C",
-            .any => "A",
-        },
-        .none => "A",
-        .sym => "s",
-    };
-}
-
-fn of_err(x: sbl.RuntimeError.Kind) []const u8 {
-    return @tagName(x);
-}
-
 const SymTable = @This();
 const std = @import("std");
 const sbl = @import("sbl");
