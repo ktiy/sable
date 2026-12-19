@@ -80,7 +80,7 @@ fn run(ally: std.mem.Allocator, text: []const u8, max_steps: u32, w: *std.Io.Wri
     defer prog.deinit(ally);
     if (try report(w, src, prog.errors)) return false;
 
-    var m = sbl.Machine.init(ally, io, prog);
+    var m = sbl.Machine.init(ally, io, prog, &st);
     defer m.deinit();
 
     m.calls_remaining = max_steps;
@@ -157,6 +157,7 @@ fn class(k: sbl.Token.Kind) ?[]const u8 {
         .real,
         .byte,
         .none,
+        .symbol_lit,
         => "num",
 
         .lambda,
