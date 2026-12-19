@@ -1,7 +1,7 @@
 src ← ⎕av{‖1≠?"Usage: md2html [file.md]\n"⎕w⎕q⋄∘}0□ ⎕frc "\n\n"⍪
 
-shr ← 0⊣⍪¯1↓ %(a -- a shr 1)
-shl ← 1↓0⍪   %(a -- a shl 1)
+shr ← 0⊣⍪¯1↓
+shl ← 1↓0⍪
 esc ← ."<>&"⊣⍸{3=?,⎕pc ⋄ ⊣,["&lt;"⋄"&gt;"⋄"&amp;"]⊣□ ⎕w}
 tourl ← {¯3↑".md"  ≡? ¯3↓".html"⍪;∘} \
         { 5↑"/docs"≡?  5↓"/sable/docs"⊣⍪;∘}
@@ -35,8 +35,8 @@ inl ← {
   ty  ← cty sty+ kty+ ety+ lty+
 
   ref ln 16× ty+ {
-    16|0=? ⊣, 16÷ esc ⋄
-    16|9=? , "<a href=\""⎕w 1↓{‖?tourl esc¨⋄,} "\">"⎕w ⋄
+    16| 0=? ⊣, 16÷ esc ⋄
+    16| 9=? , "<a href=\""⎕w 1↓{‖?tourl esc¨⋄,} "\">"⎕w ⋄
     ⊣, 16|tags⊣□ ⎕w
   }¨
 }
@@ -44,14 +44,23 @@ inl ← {
 lh   ← '#=×ˋ+ˊ
 head ← .lh"<h"⎕w.⎕p">"⎕w .⫤⊣1+↓inl "</h"⎕w⎕p">"⎕w
 para ← "<p>"⎕w inl "</p>"⎕w
+li   ← "<li>"⎕w 2↓ ¯1↓ inl "</li>\n"⎕w
 text ← {‖1=? ,; lh 0>? head; para}
-kind ← .{"```" .‖⫤⊣↑≡}¨ (.≠ˋ⊣2×) +
+
+isli ← .2↑"* "≡ ⊣ 2↑"- "≡ ∨
+runs ← .4× ⊣. .shr¬× ⊣.shl¬× 2× ++
+bul  ←  ⫣isli¨ ⊣.0= ⫤× runs+
+kind ← .{"```" .‖⫤⊣↑≡}¨ (.≠ˋ⊣2×) + bul
 
 lns  ← src .'\n= shr+ˋ 1+ ⊂
 lns kind {
-  3=? ,,"<pre><code>"⎕w;
-  2=? ,,"</code></pre>"⎕w;
-  1=? ,esc¨;
+  1 =? ,esc¨;
+  2 =? ,,"</code></pre>"⎕w;
+  3 =? ,,"<pre><code>"⎕w;
+  4 =? ,li;
+  5 =? ,"<ul>\n"⎕w li;
+  6 =? ,li "</ul>\n"⎕w;
+  7 =? ,"<ul>\n"⎕w li "</ul>\n"⎕w;
   ,text
 }¨
 
